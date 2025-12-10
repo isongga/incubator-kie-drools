@@ -29,7 +29,7 @@ public static void generateModel(
 
 ```
 
-3. rocessRules(...) 里循环 packageDescr.getRules()，为每条规则创建 RuleContext，再调用 processRuleDescr(context, packageDescr)。
+3. processRules(...) 里循环 packageDescr.getRules()，为每条规则创建 RuleContext，再调用 processRuleDescr(context, packageDescr)。
 
 4. processRule(...) 是关键：
 
@@ -390,3 +390,17 @@ public class CreatedClass {
 你用 (className, methodName) 反查 exprId，再映射到 DRL 的 (drlFile, drlLine)；
 
 UI 可以做到：step 时在 DRL 文件里跳光标，而不是在 exec-model 的 Java 文件里。
+
+### 4.x RHS 行号获取的两种思路对比
+
+- **改解析器打标记**：在 DRL parser 里给 RHS 源码注入行号标记或 AST 节点。优点是行号与原始 DRL 最一致，经典/exec 两条链都能用；缺点是要动语法、DSL/模板入口，必须保证标记不破坏 Java/MVEL 语义，改动面大、兼容风险高。
+- **exec-model 侧 exprId/后置解析**：保持 parser 不变，RHS 由 exec-model 再次解析/切分，给每个表达式分配 exprId 并映射到 DRL 行；生成的 Java/lambda 带回 exprId→Java 位置。优点是改动集中在 exec-model，风险低；缺点是经典引擎无细粒度行号，行号精度取决于后置解析。
+
+# 5. 其他资产的行号覆盖（function / declared type 等）
+
+- **function**：`FunctionDescr` 在 DRL 解析时有起止行号，但函数体内部未分行。可在生成函数的 Java 源时记录 `drlStartLine`，并可选在 Java 源里用 marker 搜索方法起始行，形成 `functionName ↔ drlLine ↔ javaClass/javaLine` 的映射。
+- **Declared Type (`declare ... end`)**：`TypeDeclarationDescr`/`TypeFieldDescr` 带声明行号。可以在 `DeclaredTypeCompilationPhase` / `POJOGenerator` 里把 DRL 行号与生成的 POJO 类名、字段所在 Java 行建立对应关系，便于在类型定义上设断点或跳转。
+- **规则**：前文已覆盖规则级和表达式级（LHS 约束 + RHS 语句）。
+- **其他声明**：如 `window`、`entry-point`、`accumulate function`、`query` 等也有对应的 `Descr` 对象带行号，若需要调试跳转，可用与函数类似的方式在生成/注册阶段记录 DRL 行号 ↔ Java/元数据的映射。
+
+建议按需求优先级落地：先保证规则级/表达式级；如需要在调试中跳转 function/declared type，再在生成阶段补充对应映射。
