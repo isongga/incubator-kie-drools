@@ -1,0 +1,41 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] --------------------< org.drools.testcoverage:surf >--------------------
+[INFO] Building Drools :: Test Coverage :: Jar with simple pojo 1.0.0
+[INFO]   from interpolated-pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.2.0:clean (default-clean) @ surf ---
+[INFO] Deleting /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/surf/target
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ surf ---
+[INFO] skip non existing resourceDirectory /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/surf/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.8.1:compile (default-compile) @ surf ---
+[INFO] Changes detected - recompiling the module!
+[INFO] Compiling 2 source files to /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/surf/target/classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ surf ---
+[INFO] skip non existing resourceDirectory /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/surf/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.8.1:testCompile (default-testCompile) @ surf ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.2.5:test (default-test) @ surf ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] --- jar:3.4.1:jar (default-jar) @ surf ---
+[INFO] Building jar: /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/surf/target/surf-1.0.0.jar
+[INFO] 
+[INFO] --- copy-rename:1.0:copy (rename-file) @ surf ---
+[INFO] Copied /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/surf/target/surf-1.0.0.jar to /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/surf/target/../../../test-compiler-integration/src/test/resources/surf.jar
+[INFO] 
+[INFO] --- install:3.1.2:install (default-install) @ surf ---
+[INFO] Installing /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/surf/interpolated-pom.xml to /Users/wusong/.m2/repository/org/drools/testcoverage/surf/1.0.0/surf-1.0.0.pom
+[INFO] Installing /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/surf/target/surf-1.0.0.jar to /Users/wusong/.m2/repository/org/drools/testcoverage/surf/1.0.0/surf-1.0.0.jar
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  2.074 s
+[INFO] Finished at: 2025-12-03T21:08:52+08:00
+[INFO] ------------------------------------------------------------------------

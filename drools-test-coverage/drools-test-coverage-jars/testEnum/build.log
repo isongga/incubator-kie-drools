@@ -1,0 +1,41 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ------------------< org.drools.testcoverage:testEnum >------------------
+[INFO] Building Drools :: Test Coverage :: Jar with enum 1.0.0
+[INFO]   from interpolated-pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.2.0:clean (default-clean) @ testEnum ---
+[INFO] Deleting /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/testEnum/target
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ testEnum ---
+[INFO] skip non existing resourceDirectory /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/testEnum/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.8.1:compile (default-compile) @ testEnum ---
+[INFO] Changes detected - recompiling the module!
+[INFO] Compiling 2 source files to /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/testEnum/target/classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ testEnum ---
+[INFO] skip non existing resourceDirectory /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/testEnum/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.8.1:testCompile (default-testCompile) @ testEnum ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.2.5:test (default-test) @ testEnum ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] --- jar:3.4.1:jar (default-jar) @ testEnum ---
+[INFO] Building jar: /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/testEnum/target/testEnum-1.0.0.jar
+[INFO] 
+[INFO] --- copy-rename:1.0:copy (rename-file) @ testEnum ---
+[INFO] Copied /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/testEnum/target/testEnum-1.0.0.jar to /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/testEnum/target/../../../test-compiler-integration/src/test/resources/testEnum.jar
+[INFO] 
+[INFO] --- install:3.1.2:install (default-install) @ testEnum ---
+[INFO] Installing /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/testEnum/interpolated-pom.xml to /Users/wusong/.m2/repository/org/drools/testcoverage/testEnum/1.0.0/testEnum-1.0.0.pom
+[INFO] Installing /Users/wusong/opensourcecode/incubator-kie-drools/drools-test-coverage/drools-test-coverage-jars/testEnum/target/testEnum-1.0.0.jar to /Users/wusong/.m2/repository/org/drools/testcoverage/testEnum/1.0.0/testEnum-1.0.0.jar
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  2.554 s
+[INFO] Finished at: 2025-12-03T21:08:47+08:00
+[INFO] ------------------------------------------------------------------------
