@@ -223,7 +223,17 @@ aidocs/
 #### Key Documents
 
 **Design**:
-- `drools_statement_debug_design.md`: Complete design for statement-level debugging
+- `drools_statement_debug_design.md`: Complete design for statement-level debugging (v1.0)
+- `drools_statement_debug_design_v2.md`: **Optimized JSR-45 compliant design (v2.0)** - Enhanced with:
+  - Complete JSR-45 specification compliance requirements
+  - M1-M5 mapping classification with implementation details
+  - DroolsSmapGenerator, SmapEmbedder, RHSLineInfo class designs
+  - Multi-file DRL mapping strategy
+  - Lambda externalization complete solution with independent SMAP
+  - Framework code detection algorithm
+  - Detailed comparison with JSP/Groovy implementations
+  - 5-phase implementation plan (14-18 weeks)
+  - Comprehensive testing and validation strategy
 
 **JSR-45 Research**:
 - `jsr45_smap_specification_guide.md`: Complete JSR-45 SMAP specification guide

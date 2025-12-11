@@ -134,16 +134,17 @@ SMAP
 - 必须是第一行
 - 固定字符串，用于识别这是一个SMAP
 
-#### **第2行：生成文件名**
+#### **第2行：原始源文件名**
 ```
-<GeneratedFileName>
+<OutputFileName>
 ```
-- 描述生成的文件或类的名称
-- 可以是任意字符串
-- 常见做法：
-  - 使用原始源文件名：`order.drl`
-  - 使用生成的类名：`LambdaConsequenceXXX.java`
-  - 使用描述性名称：`Order Processing Rule`
+- **必须使用原始源文件名**，不是生成的 Java 类名
+- IDE 调试器根据此名称在项目中查找源文件
+- 可以是任意字符串，但应该反映用户看到的文件名
+- **推荐做法**：
+  - ✅ 使用原始源文件名：`order.drl`（推荐）
+  - ✅ 使用描述性名称：`Order Processing Rule`
+  - ❌ 不要使用生成的类名：`LambdaConsequenceXXX.java`（错误！）
 
 **示例**：
 ```
@@ -151,6 +152,8 @@ SMAP
 order.drl
 DRL
 ```
+
+**JSR-45 规范说明**：此字段在规范中称为 "OutputFileName"，但实际应该填写**原始输入文件名**，供调试器定位源文件使用。
 
 #### **第3行：默认Stratum ID**
 ```
@@ -227,66 +230,93 @@ hello_jsp.java
 - 显示JSP源码（用户编写的）
 - 或显示生成的Java代码（调试JVM行为）
 
-### 2.4 File Section（文件节）
+### 2.4 File Section（文件节）- **输出文件列表**
+
+#### **关键理解**：*F 节列出的是**输出文件**（生成的 Java 类），不是输入文件！
 
 ```
 *F
-+ <FileID> <SourceFilePath>
-<SourceFileName>
+<FileID> <OutputFileName>
 ```
 
 #### **语法**
 ```
 *F
-+ <FileID> <SourceFilePath>
-<SourceFileName>
+<FileID> <OutputJavaClassName>
 ```
 
 - `*F` - 文件节标识符（固定）
-- `+` - 文件条目开始标记
-- `<FileID>` - 文件的唯一整数ID（从0开始）
-- `<SourceFilePath>` - 源文件的完整路径或相对路径
-- `<SourceFileName>` - 源文件名（下一行，通常重复路径的文件名部分）
+- `<FileID>` - 输出文件的唯一整数ID（从1开始，注意不是0！）
+- `<OutputJavaClassName>` - 生成的 Java 类文件名（如 `RulesXXX.java`）
 
 #### **FileID规则**
-- 从`0`开始的连续整数
-- 在Line节中引用文件时使用此ID
-- 如果只有一个文件，通常ID为`0`
+- **从 `1` 开始**的连续整数（与其他语言的 JSR-45 实现不同）
+- 在 Line 节中通过 `InputLine#FileID:OutputLine` 引用此 ID
+- 每个生成的 Java 类有独立的 FileID
 
-#### **示例：单文件**
+#### **示例：单个输出文件**
 ```smap
+SMAP
+order.drl         ← 输入文件（DRL 源码）
+DRL
+*S DRL
 *F
-+ 0 order.drl
-order.drl
+1 RulesXXXRuleMethods0.java    ← 输出文件（生成的 Java 类）
+*L
+10#1:50           ← DRL:10 → FileID=1 的第 50 行
+15#1:75
+*E
 ```
 
-#### **示例：多文件**
+#### **示例：多个输出文件（规则类 + Lambda 类）**
 ```smap
+SMAP
+order.drl         ← 输入文件
+DRL
+*S DRL
 *F
-+ 0 src/main/resources/rules/order.drl
-order.drl
-+ 1 src/main/resources/rules/customer.drl
-customer.drl
-+ 2 src/main/resources/functions.drl
-functions.drl
+1 RulesXXXRuleMethods0.java     ← 主规则类
+2 LambdaConsequenceXXXX.java    ← Lambda 外化类
+3 LambdaConsequenceYYYY.java    ← 另一个 Lambda 类
+*L
+10#1:50           ← DRL:10 → 规则类:50
+12#2:5            ← DRL:12 → Lambda类XXXX:5
+15#3:10           ← DRL:15 → Lambda类YYYY:10
+*E
 ```
 
-#### **路径格式**
-- **绝对路径**: `/Users/username/project/src/order.drl`
-- **相对路径**: `src/main/resources/order.drl`
-- **仅文件名**: `order.drl`
+#### **与其他语言的对比**
 
-**建议**：使用相对路径或仅文件名，提高可移植性。
+**JSP** (Apache Jasper):
+```smap
+*F
++ 0 index.jsp     ← 这里是输入文件（JSP）
+index.jsp
+```
+JSP 的实现有所不同，可能是因为历史原因或特定需求。
 
-#### **为什么需要两行？**
+**Groovy**:
+```smap
+*F
++ 1 MyScript.groovy
+MyScript.groovy
+```
+Groovy 也列出输入文件，但 FileID 从 1 开始。
 
-JSR-45规范要求文件条目占两行：
-1. **第一行**：`+ <FileID> <SourceFilePath>` - 完整路径
-2. **第二行**：`<SourceFileName>` - 简短名称
+**DRL（推荐方式）**:
+```smap
+*F
+1 RulesXXXRuleMethods0.java    ← 直接列出输出 Java 类
+2 LambdaConsequenceXXXX.java
+```
+更直接、更清晰的方式：*F 节明确列出所有生成的类文件。
 
-IDE在显示时可以选择使用哪个：
-- 调用栈：显示短名称（`order.drl`）
-- 文件路径：显示完整路径（`src/main/resources/rules/order.drl`）
+#### **为什么 *F 节应该列出输出文件？**
+
+1. **语义清晰**: *L 节的格式是 `InputLine#OutputFileID:OutputLine`，OutputFileID 引用的应该是输出文件
+2. **调试需求**: 调试器需要知道"哪个生成的类文件包含哪些代码"
+3. **多类场景**: 一个 DRL 文件可能生成多个 Java 类（规则类、Lambda 类），需要明确区分
+4. **行号定位**: 每个输出文件有独立的行号空间，必须通过 FileID 区分
 
 ### 2.5 Line Section（行映射节）
 

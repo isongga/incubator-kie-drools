@@ -73,7 +73,7 @@ public static Rule rule_OrderTimeoutCheck() {
 **对应的SMAP**:
 ```smap
 SMAP
-RulesXXXRuleMethods0.java
+order.drl
 DRL
 *S DRL
 *F
@@ -187,16 +187,16 @@ public class SmapGenerator {
 
     /**
      * 生成SMAP文本
-     * @param javaFileName 生成的Java文件名（如RulesXXXRuleMethods0.java）
+     * @param drlFileName 原始DRL源文件名（如order.drl）
      * @param mappings 行号映射列表
      * @return SMAP文本
      */
-    public static String generate(String javaFileName, List<LineMapping> mappings) {
+    public static String generate(String drlFileName, List<LineMapping> mappings) {
         StringBuilder smap = new StringBuilder();
 
         // 头部
         smap.append("SMAP\n");
-        smap.append(javaFileName).append("\n");
+        smap.append(drlFileName).append("\n");  // DRL file name, not Java class name
         smap.append("DRL\n");
         smap.append("*S DRL\n");
 
@@ -788,12 +788,11 @@ public class SmapGeneratorTest {
                 .build()
         );
 
-        String smap = SmapGenerator.generate("RulesXXXRuleMethods0.java", mappings);
+        String smap = SmapGenerator.generate("order.drl", mappings);
 
         assertTrue(smap.contains("SMAP"));
-        assertTrue(smap.contains("RulesXXXRuleMethods0.java"));
+        assertTrue(smap.contains("order.drl"));  // DRL file name in header
         assertTrue(smap.contains("DRL"));
-        assertTrue(smap.contains("order.drl"));
         assertTrue(smap.contains("/project/rules/order.drl"));
         assertTrue(smap.contains("42#1,26:120"));  // 42起始，26行(42-67)，对应Java 120
     }
@@ -817,7 +816,7 @@ public class SmapGeneratorTest {
                 .build()
         );
 
-        String smap = SmapGenerator.generate("RulesXXX.java", mappings);
+        String smap = SmapGenerator.generate("order.drl", mappings);  // Use primary DRL file
 
         assertTrue(smap.contains("+ 1 order.drl"));
         assertTrue(smap.contains("+ 2 customer.drl"));
@@ -933,7 +932,7 @@ java -cp asm-9.5.jar:asm-util-9.5.jar \
 ```
 SourceDebugExtension:
 SMAP
-RulesXXXRuleMethods0.java
+order.drl
 DRL
 *S DRL
 *F
