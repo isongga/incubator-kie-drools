@@ -25,6 +25,75 @@
 
 ---
 
+## 技术术语表
+
+本文档涉及多个领域的专业术语，此处统一定义以确保理解一致性：
+
+### 核心概念
+
+| 术语 | 全称/说明 | 定义 |
+|------|-----------|------|
+| **JSR-45** | Java Specification Request 45 | Java 平台官方规范，支持非 Java 源语言的调试 |
+| **SMAP** | Source Map | JSR-45 定义的源码映射格式，文本数据存储在 `.class` 文件中 |
+| **SourceDebugExtension** | - | Java class 文件属性，存储 SMAP 数据 |
+| **DRL** | Drools Rule Language | Drools 规则语言，用于定义业务规则 |
+| **Exec-Model** | Executable Model | Drools 8 的编译模式，将规则转为 Java 代码而非字节码操作 |
+| **Stratum** | - | JSR-45 中的语言层概念，一个 SMAP 可包含多个 stratum |
+
+### DRL 特有术语
+
+| 术语 | 说明 | 示例 |
+|------|------|------|
+| **LHS** | Left Hand Side，规则的条件部分（when 子句） | `when $order: Order(status == "PENDING")` |
+| **RHS** | Right Hand Side，规则的动作部分（then 子句） | `then modify($order) { setStatus("PROCESSED") }` |
+| **modify** | DRL 特有语法，用于修改 Working Memory 中的对象 | `modify($obj) { setField(value) }` |
+| **insert** | 向 Working Memory 插入新对象 | `insert(new Order())` |
+| **update** | 手动触发对象更新（低级 API） | `drools.update(factHandle, obj)` |
+| **retract/delete** | 从 Working Memory 删除对象 | `delete($obj)` |
+
+### 编译相关术语
+
+| 术语 | 说明 | 所在模块 |
+|------|------|----------|
+| **PackageDescr** | DRL 解析后的 AST 根节点，包含行号信息 | `drools-drl-ast` |
+| **RuleDescr** | 规则描述节点，包含 `getLine()`/`getEndLine()` | `drools-drl-ast` |
+| **Canonical Model** | 规则的规范模型表示 (`org.drools.model.Rule`) | `drools-model` |
+| **PackageModel** | 包级别的模型容器，存储所有规则和元数据 | `drools-model` |
+| **CreatedClass** | Lambda 外化后生成的类信息 | `drools-model-compiler` |
+
+### SMAP 相关术语
+
+| 术语 | 说明 | 示例 |
+|------|------|------|
+| **Input File** | 输入源文件（原始 DRL 文件） | `order.drl` |
+| **Output File** | 输出文件（生成的 Java 类） | `RulesXXXRuleMethods0.java` |
+| **FileID** | 输出文件的唯一标识符（从 1 开始） | *F 节中的数字 ID |
+| **InputLine** | DRL 源文件的行号（1-based） | SMAP 中的输入行 |
+| **OutputLine** | Java 类文件的行号（1-based） | SMAP 中的输出行 |
+| **Synthetic Code** | 框架或编译器生成的代码，不应映射到源码 | `drools.update()` 调用 |
+
+### 映射类型术语
+
+| 术语 | 全称 | 说明 | 优先级 |
+|------|------|------|--------|
+| **M1** | Direct Mapping | 1:1 简单语句映射 | P0 |
+| **M2** | Expansion Mapping | 1:N 语句展开映射 | P0 |
+| **M3** | Framework Injection | 0:N 框架代码注入 | P0（最关键） |
+| **M4** | Synthetic Generation | 0:N 编译器生成代码 | P1 |
+| **M5** | Non-Code Lines | 1:0 注释/空行 | P2 |
+
+### 调试相关术语
+
+| 术语 | 说明 | 用途 |
+|------|------|------|
+| **Breakpoint** | 断点，调试器暂停执行的位置 | 在 DRL 源码中设置 |
+| **Step Over** | 单步跳过，执行当前行但不进入方法 | F8 快捷键 |
+| **Step Into** | 单步进入，进入方法内部调试 | F7 快捷键 |
+| **Variables View** | 变量查看器，显示当前作用域的变量值 | IDE 调试面板 |
+| **Call Stack** | 调用栈，显示方法调用链 | IDE 调试面板 |
+
+---
+
 ## 目录
 
 1. [JSR-45 规范合规性要求](#1-jsr-45-规范合规性要求)
@@ -56,12 +125,12 @@
 
 ```smap
 SMAP
-<GeneratedFileName>
+<InputFileName>              ← 输入源文件名（DRL 文件）
 <StratumName>
 *S <StratumName>
 *F
-+ <FileID> <SourceName>
-<SourcePath>
++ <FileID> <OutputFileName>  ← 输出文件（生成的 Java 类）
+<OutputFilePath>
 ...
 *L
 <InputLine>:<OutputLine>
@@ -164,7 +233,7 @@ DRL
 **生成阶段**:
 - [ ] Header 包含 `SMAP\n<filename>\n<stratumName>\n`
 - [ ] `*S DRL` Stratum 节存在
-- [ ] `*F` 节声明所有源文件，FileID 从 0 开始
+- [ ] `*F` 节声明所有输出文件（生成的 Java 类），FileID 从 1 开始
 - [ ] `*L` 节输出行号严格递增
 - [ ] `*E` 结束标记存在
 
@@ -364,6 +433,109 @@ on(vars).execute(...)
 | **M3** | Framework Injection | Framework | 0:N | 🔴 P0 | **必须标记 synthetic** |
 | **M4** | Synthetic Generation | Synthetic | 0:N | 🟡 P1 | 编译器生成的辅助代码 |
 | **M5** | Non-Code Lines | N/A | 1:0 | 🟢 P2 | 注释/空行，调试器自动跳过 |
+
+#### M1: Direct Mapping - Drools 语法与代码处理
+
+**涉及的 Drools 语法**:
+- **RHS 简单语句**: `System.out.println(...)`, `$obj.setXxx(...)`, 变量赋值
+- **函数调用**: `someFunction($param)`, `Math.max(a, b)`
+- **对象创建**: `new Customer(...)`, `new ArrayList<>()`
+- **Return 语句**: `return result;`
+
+**代码处理位置**:
+- **生成入口**: `org.drools.model.codegen.execmodel.generator.consequence.ConsequenceGenerator.createCall()`
+- **方法生成**: `org.drools.model.codegen.execmodel.PackageModelWriter.writeRuleMethod()`
+- **AST 解析**: `org.drools.drl.ast.descr.RuleDescr.getConsequence()` → 获取 RHS 代码块
+- **行号提取**: `RuleDescr.getLine()` / `RuleDescr.getEndLine()`
+
+**生成模式**: DRL 语句 → Java 语句 (1:1 直接转换，行号保持对应)
+
+#### M2: Expansion Mapping - Drools 语法与代码处理
+
+**涉及的 Drools 语法**:
+- **modify 语句**: `modify($obj) { setAge(18), setStatus("ADULT") }`
+- **insert 语句**: `insert(new Order());`
+- **update 语句**: `update($factHandle);`
+- **retract/delete 语句**: `retract($obj);` / `delete($obj);`
+
+**代码处理位置**:
+- **modify 处理**: `org.drools.model.codegen.execmodel.generator.consequence.ConsequenceGenerator.processModify()`
+- **生成逻辑**: `org.drools.model.codegen.execmodel.PackageModelWriter.writeModify()`
+- **插入处理**: `ConsequenceGenerator.processInsert()`
+- **更新/删除**: `ConsequenceGenerator.processUpdate()` / `processRetract()`
+
+**生成模式**:
+```
+modify($customer) { setAge(18), setStatus("ADULT") }
+  ↓ 展开为
+InternalFactHandle __fh = drools.getFactHandle($customer);  // Framework (synthetic)
+BitMask __mask = AllSetButLastBitMask.get();                // Framework (synthetic)
+$customer.setAge(18);                                       // User code (映射)
+$customer.setStatus("ADULT");                               // User code (映射)
+drools.update(__fh, __mask, Customer.class);               // Framework (synthetic)
+```
+
+#### M3: Framework Injection - Drools 语法与代码处理
+
+**涉及的 Drools 语法**:
+- **所有 RHS 代码** (隐式包含框架代码)
+- **规则方法签名**: 自动注入 `KnowledgeHelper drools` 参数
+- **LHS 绑定变量**: 作为方法参数传递 (`Order $order`)
+- **drools API 调用**: 内部使用的 `drools.getFactHandle()`, `drools.update()` 等
+
+**代码处理位置**:
+- **方法签名生成**: `org.drools.model.codegen.execmodel.PackageModelWriter.writeRuleMethod()`
+  - 自动添加 `KnowledgeHelper drools` 参数
+  - 添加 LHS 绑定变量参数 (`Order $order`)
+- **框架 API 生成**: `ConsequenceGenerator.createCall()` 生成 `D.eval()`, `on(...)` 等调用
+- **变量注入**: `RuleWriter.createVariables()` 生成框架变量声明
+
+**框架代码特征**:
+- 方法参数: `KnowledgeHelper drools`, 绑定变量参数
+- 变量命名: `__fh`, `__mask`, `__temp` (双下划线)
+- 框架调用: `drools.getFactHandle()`, `drools.update()`, `D.eval()`
+
+**SMAP 处理**: 框架代码**必须标记为 synthetic**，不生成映射
+
+#### M4: Synthetic Generation - Drools 语法与代码处理
+
+**涉及的 Drools 语法**:
+- **Lambda 表达式外化**: `$list.stream().filter(x -> x > 10).collect(...)`
+- **类型转换**: 原始类型 ↔ 包装类型
+- **自动装箱/拆箱**: `int` → `Integer`, `boolean` → `Boolean`
+- **泛型擦除**: 编译器生成的类型桥接方法
+
+**代码处理位置**:
+- **Lambda 外化**: `org.drools.model.codegen.execmodel.generator.ExecModelLambdaPostProcessor`
+  - 提取 Lambda 表达式 → 生成独立类 (如 `LambdaConsequenceXXXX`)
+  - 替换为类实例化调用
+- **类型转换**: `org.drools.model.codegen.execmodel.generator.TypedExpression`
+- **装箱转换**: JDK 编译器自动处理 (`Integer.valueOf()`)
+
+**生成模式**:
+```java
+// DRL: $order.setQuantity(100);
+// 生成 Java:
+Integer __temp = Integer.valueOf(100);  // Synthetic (不映射)
+$order.setQuantity(__temp);              // User code (映射)
+```
+
+**SMAP 处理**: Synthetic 代码不生成映射，只映射用户意图的最终语句
+
+#### M5: Non-Code Lines - Drools 语法与代码处理
+
+**涉及的 Drools 语法**:
+- **注释**: `// 单行注释`, `/* 多行注释 */`
+- **空行**: 纯空白行
+- **规则元数据**: `salience 100`, `no-loop true` (这些生成元数据，不生成 RHS 代码)
+- **when/then 关键字行**: 关键字本身不生成代码
+
+**代码处理位置**:
+- **解析器**: `org.drools.drl.parser.DrlParser` 自动跳过注释和空行
+- **AST 构建**: `PackageDescr` / `RuleDescr` 不包含注释节点
+- **行号记录**: `RuleDescr.getLine()` 指向第一个有效代码行
+
+**SMAP 处理**: 不生成任何映射，调试器自动跳过
 
 ### 3.3 详细示例
 
