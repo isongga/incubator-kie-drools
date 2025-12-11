@@ -184,5 +184,90 @@ make build-pr pr_link=<github-pr-url>
 - `pom.xml`: Maven parent POM (version 8.44.2.Final)
 - `Makefile`: Build automation scripts
 - `.ci/pull-request-config.yaml`: Build chain configuration
-- `RULE_COMPILATION_FLOW.md`: DRL compilation pipeline details (Chinese)
-- `drl_debug_plan.md`: Rule debugging implementation plan (Chinese)
+
+## Documentation Guidelines
+
+### AI-Generated Documentation Location
+
+**All AI-generated documentation MUST be placed in the `aidocs/` directory.**
+
+#### Directory Structure
+
+```
+aidocs/
+├── design/          - Design documents and architectural plans
+│   └── drools_statement_debug_design.md
+└── research/        - Research documents and analysis
+    ├── comparison/  - Comparative analysis (e.g., comparing with other engines)
+    ├── draft/       - Draft documents and work-in-progress
+    ├── jsr45/       - JSR-45 specification research and SMAP implementation
+    ├── senario/     - Scenario analysis and mapping strategies
+    └── sourcecode/  - Source code analysis and compilation flow documentation
+```
+
+#### Document Categories
+
+**Design Documents** (`aidocs/design/`):
+- Architectural designs
+- Implementation proposals
+- System design specifications
+- Feature design documents
+
+**Research Documents** (`aidocs/research/`):
+- **JSR-45 Research** (`jsr45/`): SMAP specification, implementation guides, comparisons with JSP/Groovy
+- **Scenario Analysis** (`senario/`): Detailed scenario breakdowns, mapping classifications, implementation details
+- **Comparisons** (`comparison/`): Feature comparisons with other rule engines or systems
+- **Source Code Analysis** (`sourcecode/`): Code flow documentation, compilation pipeline analysis
+- **Drafts** (`draft/`): Work-in-progress documents, initial plans, evaluations
+
+#### Key Documents
+
+**Design**:
+- `drools_statement_debug_design.md`: Complete design for statement-level debugging
+
+**JSR-45 Research**:
+- `jsr45_smap_specification_guide.md`: Complete JSR-45 SMAP specification guide
+- `jsp_groovy_drl_jsr45_comparison.md`: How JSP and Groovy handle SMAP
+- `jsr45_smap_implementation_plan.md`: Implementation roadmap for Drools
+- `why_no_smap_analysis.md`: Analysis of why Drools doesn't currently use SMAP
+- `drools_jsr45_roadmap_investigation.md`: Investigation into JSR-45 adoption
+
+**Scenario Analysis**:
+- `drl_line_mapping_complete_classification.md`: Complete classification of line mapping types (M1-M5)
+- `drl_line_mapping_implementation_details.md`: Detailed implementation for each mapping scenario
+- `modify_multiline_mapping_examples.md`: How to handle multiline modify statements
+
+**Source Code**:
+- `RULE_COMPILATION_FLOW.md`: DRL compilation pipeline details
+
+**Drafts**:
+- `drl_debug_plan.md`: Initial debugging plan
+- `drl_debug_plan_evaluation.md`: Evaluation of the debug plan
+- `codex_review.md`: Review of existing debugging infrastructure
+
+### Documentation Naming Conventions
+
+- Use lowercase with underscores: `feature_name_description.md`
+- Include date in document header: `**文档日期**: 2025-12-11`
+- Use descriptive names that reflect content
+- Prefix with category when ambiguous: `jsr45_`, `drl_`, `drools_`
+
+### Document Structure Best Practices
+
+1. **Header Section**:
+   - Document title
+   - Date, version, status
+   - Purpose/目的
+   - Author (optional)
+
+2. **Table of Contents**: For documents >100 lines
+
+3. **Executive Summary**: For major design documents
+
+4. **Main Content**:
+   - Clear section hierarchy
+   - Code examples with syntax highlighting
+   - Diagrams in markdown format
+   - References to related documents
+
+5. **Appendix/References**: For external links and related documents
