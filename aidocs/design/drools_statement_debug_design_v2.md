@@ -125,49 +125,102 @@
 
 ```smap
 SMAP
-<InputFileName>              ← 输入源文件名（DRL 文件）
+<OutputFileName>              ← 🔴 输出文件名（生成的 Java 类，如 RulesXXX.java）
 <StratumName>
 *S <StratumName>
 *F
-+ <FileID> <OutputFileName>  ← 输出文件（生成的 Java 类）
-<OutputFilePath>
++ <FileID> <InputFileName>   ← 🔴 输入文件（原始 DRL 源文件）
+<InputFilePath>
 ...
 *L
 <InputLine>:<OutputLine>
 <InputLine>,<LineCount>:<OutputLine>
-<FileID>#<InputLine>:<OutputLine>
+<InputLine>#<FileID>:<OutputLine>  ← 🔴 #FileID 是 InputFileID
 ...
 *E
 ```
 
-#### 完整示例
+**🔴 关键理解**：
+- **SMAP 第 2 行**：输出文件（final-source），即生成的 `.java` 文件名
+- ***F 节**：列出所有**输入文件**（translated-source），即原始 `.drl` 文件
+- ***L 节 FileID**：指定**输入文件 ID**，不是输出文件ID（因为一个 SMAP 只对应一个输出）
+
+#### 完整示例（单 DRL 文件）
 
 ```smap
 SMAP
-order.drl
+RulesXXXRuleMethods0.java          ← 🔴 输出 Java 类名（这个 .class 对应的源文件）
 DRL
 *S DRL
 *F
-1 RulesXXXRuleMethods0.java
-2 LambdaConsequenceXXXX.java
++ 0 order.drl                       ← 🔴 输入文件 FileID=0（默认输入文件）
+src/main/resources/order.drl
 *L
-5#1:15
-7#1:18
-8#1:19
-10#2:5
+5:15                                ← DRL:5 → Java:15（默认文件，省略 #0）
+7:18                                ← DRL:7 → Java:18
+8:19                                ← DRL:8 → Java:19
+10,3:25                             ← DRL:10-12 → Java:25-27（RepeatCount=3）
 *E
 ```
 
 **字段说明**:
-- `order.drl`: 原始 DRL 源文件名（输入文件）
+- `RulesXXXRuleMethods0.java`: **输出文件**（这个 SMAP 所属的 .class 对应的 Java 源文件）
 - `DRL`: Stratum 名称（语言标识）
-- `*F`: File 节，声明所有**输出文件**（生成的 Java 类）
-  - `1 RulesXXXRuleMethods0.java`: FileID=1，生成的规则类
-  - `2 LambdaConsequenceXXXX.java`: FileID=2，生成的 Lambda 类
-- `*L`: Line 节，核心映射信息（格式：`InputLine#OutputFileID:OutputLine`）
-  - `5#1:15`: DRL 第 5 行 → FileID=1(RulesXXXRuleMethods0.java) 的第 15 行
-  - `7#1:18`: DRL 第 7 行 → FileID=1 的第 18 行
-  - `10#2:5`: DRL 第 10 行 → FileID=2(LambdaConsequenceXXXX.java) 的第 5 行
+- `*F`: File 节，声明所有**输入文件**（原始 DRL 源文件）
+  - `+ 0 order.drl`: InputFileID=0（默认输入文件）
+  - `src/main/resources/order.drl`: 完整路径（IDE 用于定位源文件）
+- `*L`: Line 节，核心映射信息（格式：`InputLine[#InputFileID][,RepeatCount]:OutputLine`）
+  - `5:15`: DRL 第 5 行 → Java 第 15 行（默认文件，省略 #0）
+  - `10,3:25`: DRL 第 10-12 行（3行）→ Java 第 25-27 行（批量 1:1 映射）
+
+#### 完整示例（多 DRL 文件）
+
+```smap
+SMAP
+RulesXXXRuleMethods0.java          ← 🔴 输出 Java 类名（一个 SMAP 对应一个 .class）
+DRL
+*S DRL
+*F
++ 0 order.drl                       ← 🔴 输入文件 FileID=0（默认）
+src/main/resources/com/example/rules/order.drl
++ 1 utils.drl                       ← 🔴 输入文件 FileID=1
+src/main/resources/com/example/rules/utils.drl
++ 2 promotion.drl                   ← 🔴 输入文件 FileID=2
+src/main/resources/com/example/rules/promotion.drl
+*L
+10:50                               ← order.drl (FileID=0) 第 10 行 → Java 第 50 行
+15,3:55                             ← order.drl 第 15-17 行 → Java 第 55-57 行
+25#1:80                             ← 🔴 utils.drl (InputFileID=1) 第 25 行 → Java 第 80 行
+30#1,2:85                           ← utils.drl 第 30-31 行 → Java 第 85-86 行
+12#2:100                            ← 🔴 promotion.drl (InputFileID=2) 第 12 行 → Java 第 100 行
+*E
+```
+
+**多文件场景说明**:
+- 同一个 package 的多个 DRL 文件会合并编译到同一个 `RulesXXXRuleMethods0.class`
+- 使用 InputFileID 区分代码来源（`#1` = utils.drl, `#2` = promotion.drl）
+- **一个 SMAP 对应一个输出 .class 文件**，但可以映射**多个输入 DRL 文件**
+
+#### Lambda 外化类的独立 SMAP
+
+```smap
+SMAP
+LambdaConsequenceXXXX.java         ← 🔴 Lambda 类的输出 Java 文件名
+DRL
+*S DRL
+*F
++ 0 order.drl                       ← 🔴 Lambda 源自的 DRL 文件
+src/main/resources/order.drl
+*L
+10:5                                ← DRL:10 → Lambda Java:5
+11:6                                ← DRL:11 → Lambda Java:6
+*E
+```
+
+**Lambda 独立 SMAP 说明**:
+- `LambdaConsequenceXXXX.class` 有**自己独立的 SMAP**（不共享规则类的 SMAP）
+- SMAP 第二行是 Lambda 类的 Java 文件名
+- *F 节列出 Lambda 代码来源的 DRL 文件
 
 ### 1.3 关键合规性要求
 
@@ -917,107 +970,240 @@ public Map<String, Class<?>> compileAll(List<GeneratedFile> sources) {
 
 **职责**: 生成符合 JSR-45 规范的 SMAP 字符串
 
+**关键改进**（基于评审反馈）:
+- ✅ 支持多个输入 DRL 文件（跨文件函数调用、include 指令）
+- ✅ 行号漂移验证（JavaParser Range 校验，防止模板变更导致映射错误）
+- ✅ 显式 synthetic 标记（替代脆弱的模式匹配）
+- ✅ SMAP 大小监控（防止超过 64KB 类属性限制）
+
 **类设计**:
 
 ```java
 package org.drools.modelcompiler.builder.smap;
 
 import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Generates JSR-45 compliant SMAP for DRL to Java line mapping.
  *
- * Key concepts:
- * - Input file: DRL source file (e.g., "order.drl") - appears in SMAP line 2
- * - Output files: Generated Java classes (e.g., "RulesXXX.java") - listed in *F section
+ * 🔴 KEY CONCEPTS (JSR-45 Specification):
+ * - **SMAP Line 2**: Output Java file name (e.g., "RulesXXXRuleMethods0.java") - this SMAP's owner
+ * - ***F Section**: Lists INPUT DRL files (e.g., "order.drl", "utils.drl") with InputFileID 0, 1, 2...
+ * - **One SMAP = One Output .class**: Each generated Java class has its own DroolsSmapGenerator instance
+ * - **Multiple Input Files**: One output class can map to multiple DRL files (via InputFileID in *L section)
  *
- * Thread-safety: Not thread-safe. Each code generation context should have its own instance.
+ * Thread-safety: Not thread-safe. Create one instance per output .class file.
+ *
+ * @version 2.2 - Corrected JSR-45 understanding: removed outputFileMap, one instance = one output
  */
 public class DroolsSmapGenerator {
 
+    private static final Logger logger = LoggerFactory.getLogger(DroolsSmapGenerator.class);
+
+    // Size limits (Java class attribute max = 65535 bytes)
+    private static final int MAX_SMAP_SIZE = 60000;  // Leave 5KB buffer
+    private static final int WARN_SMAP_SIZE = 50000;
+
     private final String defaultStratumName = "DRL";
-    private final String inputDrlFile;  // Input DRL file name
-    private final Map<String, Integer> outputFileMap = new LinkedHashMap<>();  // Output Java files
+
+    // 🔴 One SMAP = One Output File
+    private final String outputJavaFileName;  // The Java class this SMAP belongs to (e.g., "RulesXXX.java")
+
+    // Support multiple input DRL files
+    private final Map<String, Integer> inputFileMap = new LinkedHashMap<>();  // DRL path -> InputFileID (0-based)
     private final List<LineMapping> lineMappings = new ArrayList<>();
-    private int nextFileId = 1;  // FileID starts from 1
-    private String currentOutputFile;  // Currently generating output file
-    private int currentJavaLineNumber = 1;
+
+    private String defaultInputFile;  // First registered DRL
+    private int nextInputFileId = 0;  // Input FileID starts from 0
+
+    // NEW: Line number tracking with validation
+    private int predictedJavaLine = 1;  // Predicted next Java line
+    private int actualJavaLine = -1;    // Actual from AST (set during validation)
+
+    // NEW: Code category tracking for explicit synthetic marking
+    private CodeCategory nextCategory = CodeCategory.USER;
+
+    // NEW: Size monitoring
+    private int estimatedSmapSize = 0;
 
     /**
-     * Constructor with input DRL file.
-     *
-     * @param drlFileName The input DRL file name (e.g., "order.drl")
+     * Code category for explicit synthetic marking.
      */
-    public DroolsSmapGenerator(String drlFileName) {
-        this.inputDrlFile = drlFileName;
+    private enum CodeCategory {
+        USER,       // User-written DRL code - needs SMAP mapping
+        FRAMEWORK,  // Drools framework injection - synthetic, no mapping
+        SYNTHETIC   // Compiler-generated code - synthetic, no mapping
     }
 
     /**
-     * Register an output Java file and assign FileID.
+     * 🔴 REQUIRED: Constructor with output Java class name.
+     * Each DroolsSmapGenerator instance represents ONE output .class file.
      *
-     * @param javaClassName Generated Java class file name (e.g., "RulesXXXRuleMethods0.java")
-     * @return FileID (starts from 1)
+     * @param outputJavaFileName The output Java file name (e.g., "RulesXXXRuleMethods0.java")
+     *                           This will appear in SMAP line 2
      */
-    public int registerOutputFile(String javaClassName) {
-        if (!outputFileMap.containsKey(javaClassName)) {
-            outputFileMap.put(javaClassName, nextFileId++);
+    public DroolsSmapGenerator(String outputJavaFileName) {
+        if (outputJavaFileName == null || outputJavaFileName.isEmpty()) {
+            throw new IllegalArgumentException("Output Java file name is required");
         }
-        return outputFileMap.get(javaClassName);
+        this.outputJavaFileName = outputJavaFileName;
+        logger.debug("Created DroolsSmapGenerator for output file: {}", outputJavaFileName);
+    }
+
+    // ========== Input File Management ==========
+
+    /**
+     * Register an input DRL file and assign InputFileID.
+     * First registered file becomes default (appears in SMAP line 2).
+     *
+     * @param drlFilePath Absolute or relative path to DRL file
+     * @return InputFileID (0-based)
+     */
+    public int registerInputFile(String drlFilePath) {
+        if (!inputFileMap.containsKey(drlFilePath)) {
+            int fileId = nextInputFileId++;
+            inputFileMap.put(drlFilePath, fileId);
+
+            // First file = default
+            if (defaultInputFile == null) {
+                defaultInputFile = drlFilePath;
+            }
+
+            logger.debug("Registered input DRL file: {} -> InputFileID={}", drlFilePath, fileId);
+        }
+        return inputFileMap.get(drlFilePath);
+    }
+
+    // 🔴 No Output File Management needed - one instance = one output file
+
+    // ========== Explicit Synthetic Marking API ==========
+
+    /**
+     * Mark the next code generation as user code (default).
+     * User code will be mapped to DRL in SMAP.
+     */
+    public void beginUserCode() {
+        this.nextCategory = CodeCategory.USER;
     }
 
     /**
-     * Set the current output file context for subsequent mappings.
+     * Mark the next code generation as framework code.
+     * Framework code will NOT appear in SMAP (synthetic).
      */
-    public void setCurrentOutputFile(String javaClassName) {
-        this.currentOutputFile = javaClassName;
-        registerOutputFile(javaClassName);
+    public void beginFrameworkCode() {
+        this.nextCategory = CodeCategory.FRAMEWORK;
     }
+
+    /**
+     * Mark the next code generation as synthetic code.
+     * Synthetic code will NOT appear in SMAP.
+     */
+    public void beginSyntheticCode() {
+        this.nextCategory = CodeCategory.SYNTHETIC;
+    }
+
+    // ========== Line Number Validation ==========
+
+    /**
+     * Validate actual Java line number against predicted value.
+     * Call this when JavaParser AST Range is available to detect template drift.
+     *
+     * @param actualLineFromAST Actual line number from JavaParser statement.getRange()
+     * @throws IllegalStateException if line drift detected (development/testing mode)
+     */
+    public void validateActualLine(int actualLineFromAST) {
+        if (actualLineFromAST != predictedJavaLine) {
+            String error = String.format(
+                "Line drift detected! Predicted: %d, Actual: %d, Drift: %d lines",
+                predictedJavaLine, actualLineFromAST, actualLineFromAST - predictedJavaLine
+            );
+            logger.error(error);
+
+            // TODO: Make this configurable (fail-fast in dev, auto-correct in production)
+            throw new IllegalStateException(error +
+                "\nLikely cause: Code generation template changed without updating SMAP mappings.");
+        }
+        this.actualJavaLine = actualLineFromAST;
+        logger.trace("Line validation OK: predicted={}, actual={}", predictedJavaLine, actualLineFromAST);
+    }
+
+    // ========== Line Mapping ==========
 
     /**
      * Add a line mapping from DRL to Java.
+     * Automatically checks code category (user vs framework/synthetic).
      *
+     * @param inputFileId Input DRL file ID (from registerInputFile)
      * @param drlLine Source DRL line number (1-based)
-     * @param javaLine Target Java line number in current output file (1-based)
+     * @param javaLine Target Java line number in output file (1-based)
      * @param lineCount Number of consecutive lines (1 for single line)
      */
-    public void addMapping(int drlLine, int javaLine, int lineCount) {
-        if (currentOutputFile == null) {
-            throw new IllegalStateException("Must call setCurrentOutputFile() before addMapping()");
+    public void addMapping(int inputFileId, int drlLine, int javaLine, int lineCount) {
+        // Only add mapping for user code
+        if (nextCategory == CodeCategory.USER) {
+            // Use actual line if validated, otherwise predicted
+            int finalJavaLine = (actualJavaLine != -1) ? actualJavaLine : javaLine;
+
+            lineMappings.add(new LineMapping(inputFileId, drlLine, finalJavaLine, lineCount));
+
+            // Size monitoring
+            estimatedSmapSize += 20;  // Each mapping ~20 bytes
+            if (estimatedSmapSize > MAX_SMAP_SIZE) {
+                throw new SmapSizeExceededException(
+                    "SMAP size exceeds " + MAX_SMAP_SIZE + " bytes. " +
+                    "Use rule-level granularity or split package.");
+            } else if (estimatedSmapSize > WARN_SMAP_SIZE) {
+                logger.warn("SMAP size approaching limit: {} bytes (max {})",
+                    estimatedSmapSize, MAX_SMAP_SIZE);
+            }
+
+            logger.trace("Added mapping: DRL[InputFileID={}] line {} -> Java line {} (+{})",
+                inputFileId, drlLine, finalJavaLine, lineCount);
+        } else {
+            logger.trace("Skipped mapping for {} code at Java line {}", nextCategory, javaLine);
         }
-        int fileId = outputFileMap.get(currentOutputFile);
-        lineMappings.add(new LineMapping(drlLine, fileId, javaLine, lineCount));
-        currentJavaLineNumber = javaLine + lineCount;
+
+        // Update predicted line
+        predictedJavaLine = javaLine + lineCount;
+        actualJavaLine = -1;  // Reset for next statement
+        nextCategory = CodeCategory.USER;  // Reset to default
     }
 
     /**
-     * Mark the next N Java lines as synthetic (framework code).
-     * Synthetic lines will NOT appear in SMAP.
+     * Add mapping using default input file (convenience method).
+     *
+     * @param drlLine Source DRL line number (1-based)
+     * @param javaLine Target Java line number (1-based)
+     * @param lineCount Number of consecutive lines
+     */
+    public void addMapping(int drlLine, int javaLine, int lineCount) {
+        if (defaultInputFile == null) {
+            throw new IllegalStateException("No input DRL file registered");
+        }
+        int inputFileId = inputFileMap.get(defaultInputFile);
+        addMapping(inputFileId, drlLine, javaLine, lineCount);
+    }
+
+    /**
+     * Mark the next N Java lines as synthetic (framework/compiler code).
+     * Deprecated: Use beginFrameworkCode() or beginSyntheticCode() instead.
      *
      * @param lineCount Number of Java lines to skip
+     * @deprecated Use explicit category marking for better clarity
      */
+    @Deprecated
     public void markSynthetic(int lineCount) {
-        currentJavaLineNumber += lineCount;
+        beginSyntheticCode();
+        predictedJavaLine += lineCount;
     }
 
     /**
-     * Mark a single Java line as synthetic.
-     */
-    public void markSynthetic() {
-        markSynthetic(1);
-    }
-
-    /**
-     * Get current Java line number (for tracking).
+     * Get current predicted Java line number.
      */
     public int getCurrentJavaLine() {
-        return currentJavaLineNumber;
-    }
-
-    /**
-     * Increment Java line counter (when writing non-mapped code).
-     */
-    public void incrementJavaLine(int count) {
-        currentJavaLineNumber += count;
+        return predictedJavaLine;
     }
 
     /**
@@ -1026,41 +1212,51 @@ public class DroolsSmapGenerator {
      * @return JSR-45 compliant SMAP string
      */
     public String generateSMAP() {
+        if (defaultInputFile == null) {
+            throw new IllegalStateException("No input DRL file registered");
+        }
+
         StringBuilder smap = new StringBuilder();
 
         // Header
         smap.append("SMAP\n");
-        smap.append(inputDrlFile).append("\n");  // Input DRL file
+        smap.append(outputJavaFileName).append("\n");  // 🔴 SMAP line 2: Output Java file name
         smap.append(defaultStratumName).append("\n");
 
         // Stratum section
         smap.append("*S ").append(defaultStratumName).append("\n");
 
-        // File section (*F) - Output Java files
+        // File section (*F) - 🔴 Lists INPUT DRL files only
         smap.append("*F\n");
-        for (Map.Entry<String, Integer> entry : outputFileMap.entrySet()) {
-            smap.append(entry.getValue())  // FileID
-                .append(" ").append(entry.getKey()).append("\n");  // Java class name
+
+        // Input DRL files (InputFileID 0-based)
+        for (Map.Entry<String, Integer> entry : inputFileMap.entrySet()) {
+            smap.append("+ ").append(entry.getValue())  // InputFileID
+                .append(" ").append(entry.getKey()).append("\n")  // DRL file path
+                .append(entry.getKey()).append("\n");  // DRL file path (repeated)
         }
 
         // Line section (*L)
         smap.append("*L\n");
 
-        // Sort by output line number within each file (JSR-45 requirement)
-        lineMappings.sort(Comparator
-            .comparingInt((LineMapping lm) -> lm.outputFileId)
-            .thenComparingInt(lm -> lm.outputLine));
+        // 🔴 Sort by output line number only (one SMAP = one output file)
+        lineMappings.sort(Comparator.comparingInt(lm -> lm.outputLine));
 
         for (LineMapping mapping : lineMappings) {
-            // Format: InputLine#OutputFileID:OutputLine[,LineCount]
-            smap.append(mapping.inputLine).append("#")
-                .append(mapping.outputFileId).append(":");
+            // Format: InputLine#InputFileID:OutputLine[,LineCount]
+            // (Note: JSR-45 format uses # for both file reference and line separator)
+            smap.append(mapping.inputLine);
 
+            // Add InputFileID if not default (FileID 0)
+            if (mapping.inputFileId > 0) {
+                smap.append("#").append(mapping.inputFileId);
+            }
+
+            smap.append(":").append(mapping.outputLine);
+
+            // Add line count if > 1
             if (mapping.lineCount > 1) {
-                smap.append(mapping.outputLine).append(",")
-                    .append(mapping.lineCount);
-            } else {
-                smap.append(mapping.outputLine);
+                smap.append(",").append(mapping.lineCount);
             }
 
             smap.append("\n");
@@ -1069,24 +1265,49 @@ public class DroolsSmapGenerator {
         // End marker
         smap.append("*E\n");
 
-        return smap.toString();
+        String result = smap.toString();
+
+        // Final size check
+        int actualSize = result.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        if (actualSize > MAX_SMAP_SIZE) {
+            logger.error("Generated SMAP exceeds size limit: {} bytes (max {})",
+                actualSize, MAX_SMAP_SIZE);
+            throw new SmapSizeExceededException(
+                "Generated SMAP is " + actualSize + " bytes, exceeds limit " + MAX_SMAP_SIZE);
+        }
+
+        logger.info("Generated SMAP for {}: {} bytes, {} mappings, {} input DRL files",
+            outputJavaFileName, actualSize, lineMappings.size(), inputFileMap.size());
+
+        return result;
     }
 
     /**
      * Internal class to represent a line mapping.
-     * Format: InputLine#OutputFileID:OutputLine[,LineCount]
+     * Format: InputLine#InputFileID:OutputLine[,LineCount]
+     *
+     * 🔴 Note: No outputFileId needed - one SMAP instance = one output .class file
      */
     private static class LineMapping {
-        final int inputLine;      // DRL line number
-        final int outputFileId;   // Output Java file ID (from *F section)
-        final int outputLine;     // Java line number in output file
+        final int inputFileId;    // Input DRL file ID (from *F section, 0-based)
+        final int inputLine;      // DRL line number (1-based)
+        final int outputLine;     // Java line number in output file (1-based)
         final int lineCount;      // Number of consecutive lines
 
-        LineMapping(int inputLine, int outputFileId, int outputLine, int lineCount) {
+        LineMapping(int inputFileId, int inputLine, int outputLine, int lineCount) {
+            this.inputFileId = inputFileId;
             this.inputLine = inputLine;
-            this.outputFileId = outputFileId;
             this.outputLine = outputLine;
             this.lineCount = lineCount;
+        }
+    }
+
+    /**
+     * Exception thrown when SMAP size exceeds class attribute limit.
+     */
+    public static class SmapSizeExceededException extends RuntimeException {
+        public SmapSizeExceededException(String message) {
+            super(message);
         }
     }
 }
@@ -1094,32 +1315,117 @@ public class DroolsSmapGenerator {
 
 **使用示例**:
 
+**示例 1: 单 DRL 文件（简单场景）**
+
 ```java
-DroolsSmapGenerator smapGen = new DroolsSmapGenerator("order.drl");
+// 🔴 初始化 - 指定输出 Java 类名（SMAP line 2）
+DroolsSmapGenerator smapGen = new DroolsSmapGenerator("RulesXXXRuleMethods0.java");
 
-// Set current output file being generated
-smapGen.setCurrentOutputFile("RulesXXXRuleMethods0.java");
+// 注册输入 DRL 文件
+smapGen.registerInputFile("order.drl");  // 自动成为 FileID=0 (默认)
 
-// 用户代码
-smapGen.addMapping(10, 50, 1);  // DRL:10 → Java:50 (in RulesXXXRuleMethods0.java)
+// ========== 生成规则方法 ==========
 
-// 框架代码（跳过）
-smapGen.markSynthetic(3);       // Java:51-53 synthetic
+// 框架代码：方法签名和参数
+smapGen.beginFrameworkCode();
+// ... 生成方法签名 (不映射)
 
-// 用户代码
-smapGen.addMapping(11, 54, 1);  // DRL:11 → Java:54
+// 用户代码：DRL then 块第 10 行
+smapGen.beginUserCode();
+Statement stmt1 = parseStatement("$order.setStatus(\"APPROVED\");");
+methodBody.addStatement(stmt1);
 
-// Switch to Lambda file
-smapGen.setCurrentOutputFile("LambdaConsequenceXXXX.java");
-smapGen.addMapping(12, 5, 1);   // DRL:12 → Java:5 (in Lambda file)
+// 可选：验证 JavaParser 生成的实际行号
+stmt1.getRange().ifPresent(range -> {
+    smapGen.validateActualLine(range.begin.line);  // 假设 = 50
+});
+
+smapGen.addMapping(0, 10, 50, 1);  // 🔴 InputFileID=0, DRL:10 → Java:50
+
+// 框架代码：drools.update() 调用
+smapGen.beginFrameworkCode();
+Statement frameworkStmt = parseStatement("drools.update(__fh, Order.class);");
+methodBody.addStatement(frameworkStmt);
+// 不调用 addMapping，框架代码自动跳过
 
 // 生成 SMAP
 String smap = smapGen.generateSMAP();
+
+// 🔴 Note: For Lambda, create a SEPARATE DroolsSmapGenerator instance
+DroolsSmapGenerator lambdaGen = new DroolsSmapGenerator("LambdaConsequenceXXXX.java");
+lambdaGen.registerInputFile("order.drl");
+lambdaGen.beginUserCode();
+lambdaGen.addMapping(0, 12, 5, 1);   // DRL:12 → Lambda Java:5
+String lambdaSmap = lambdaGen.generateSMAP();
+```
+
+**示例 2: 多 DRL 文件（跨文件函数调用）**
+
+```java
+// 🔴 初始化 - 指定输出 Java 类名
+DroolsSmapGenerator smapGen = new DroolsSmapGenerator("RulesXXXRuleMethods0.java");
+
+// 注册所有输入 DRL 文件
+int orderFileId = smapGen.registerInputFile("order.drl");        // FileID=0 (默认)
+int utilsFileId = smapGen.registerInputFile("utils.drl");        // FileID=1
+
+// 来自 order.drl 的用户代码
+smapGen.beginUserCode();
+smapGen.addMapping(orderFileId, 10, 50, 1);  // order.drl:10 → Java:50
+
+// 来自 utils.drl 的函数调用
+smapGen.beginUserCode();
+smapGen.addMapping(utilsFileId, 25, 55, 1);  // utils.drl:25 → Java:55
+
+// 生成的 SMAP 示例：
+// SMAP
+// RulesXXXRuleMethods0.java    🔴 输出 Java 文件名 (line 2)
+// DRL
+// *S DRL
+// *F                            🔴 只列出输入文件
+// + 0 order.drl
+// order.drl
+// + 1 utils.drl
+// utils.drl
+// *L
+// 10:50                         🔴 order.drl (FileID=0, 默认)
+// 25#1:55                       🔴 utils.drl (InputFileID=1)
+// *E
+
+String smap = smapGen.generateSMAP();
+```
+
+**示例 3: 行号漂移检测（开发/测试）**
+
+```java
+// 🔴 初始化 - 指定输出 Java 类名
+DroolsSmapGenerator smapGen = new DroolsSmapGenerator("RulesXXXRuleMethods0.java");
+smapGen.registerInputFile("order.drl");
+
+// 假设模板变更导致多生成了一行
+Statement stmt = parseStatement("$order.setStatus(\"APPROVED\");");
+methodBody.addStatement(stmt);
+
+// 预期 Java 行号 = 50，但实际 = 51（因为模板变了）
+stmt.getRange().ifPresent(range -> {
+    try {
+        smapGen.validateActualLine(range.begin.line);  // 抛出异常！
+    } catch (IllegalStateException e) {
+        // "Line drift detected! Predicted: 50, Actual: 51, Drift: 1 lines"
+        // "Likely cause: Code generation template changed without updating SMAP mappings."
+        logger.error("Template changed, need to update SMAP generation logic");
+    }
+});
 ```
 
 ### 5.2 SmapEmbedder (ASM-based)
 
 **职责**: 使用 ASM 将 SMAP 嵌入字节码的 `SourceDebugExtension` 属性
+
+**关键改进**（基于评审反馈）:
+- ✅ 保留原始 SourceFile 属性（防止 stacktrace 丢失文件名）
+- ✅ 可配置的 SourceFile 策略（Java 文件 vs DRL 文件）
+- ✅ SMAP vs LineNumberTable 一致性验证
 
 **类设计**:
 
