@@ -132,6 +132,10 @@ public class ModelBuilderImpl<T extends PackageSources> extends KnowledgeBuilder
         return packageSources.get(packageName);
     }
 
+    public Collection<PackageModel> getPackageModels() {
+        return packageModels.values();
+    }
+
     @Override
     protected BuildContext createBuildContext() {
         return new CanonicalModelBuildContext();

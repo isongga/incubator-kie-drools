@@ -37,6 +37,9 @@ import org.drools.compiler.kie.builder.impl.InternalKieModule;
 import org.drools.compiler.kie.builder.impl.KieModuleKieProject;
 import org.drools.compiler.kie.builder.impl.ResultsImpl;
 import org.drools.compiler.kproject.models.KieBaseModelImpl;
+import org.drools.model.codegen.execmodel.PackageModel;
+import org.drools.model.codegen.execmodel.PackageModelWriter;
+import org.drools.model.codegen.execmodel.util.lambdareplace.CreatedClass;
 import org.drools.util.ClassUtils;
 import org.drools.modelcompiler.CanonicalKieModule;
 import org.drools.wiring.api.classloader.ProjectClassLoader;
@@ -55,7 +58,7 @@ public class CanonicalModelKieProject extends KieModuleKieProject {
         return (internalKieModule, classLoader) -> new CanonicalModelKieProject(internalKieModule, classLoader);
     }
 
-    protected Map<String, ModelBuilderImpl> modelBuilders = new HashMap<>();
+    protected Map<String, ModelBuilderImpl<PackageSources>> modelBuilders = new HashMap<>();
 
     public CanonicalModelKieProject(InternalKieModule kieModule, ClassLoader classLoader) {
         super(kieModule instanceof CanonicalKieModule ? kieModule : new CanonicalKieModule( kieModule ), classLoader);
@@ -88,7 +91,7 @@ public class CanonicalModelKieProject extends KieModuleKieProject {
         Map<String, String> allSmapMaps = new HashMap<>();
 
         Map<String, List<String>> modelsByKBase = new HashMap<>();
-        for (Map.Entry<String, ModelBuilderImpl> modelBuilder : modelBuilders.entrySet()) {
+        for (Map.Entry<String, ModelBuilderImpl<PackageSources>> modelBuilder : modelBuilders.entrySet()) {
             ModelWriter.Result result = modelWriter.writeModel( srcMfs, modelBuilder.getValue().getPackageSources() );
             modelFiles.addAll( result.getModelFiles() );
             sourceFiles.addAll( result.getSourceFiles() );
@@ -106,7 +109,7 @@ public class CanonicalModelKieProject extends KieModuleKieProject {
                 allSmapMaps.putAll(packageSmapMap);
 
                 // JSR-45 debugging support: Collect SMAP from externalized lambda classes
-                for (org.drools.model.codegen.execmodel.util.lambdareplace.CreatedClass lambdaClass : pkgModel.getLambdaClasses().values()) {
+                for (CreatedClass lambdaClass : pkgModel.getLambdaClasses().values()) {
                     String lambdaSmap = lambdaClass.getSmapContent();
                     if (lambdaSmap != null) {
                         allSmapMaps.put(lambdaClass.getCanonicalName(), lambdaSmap);

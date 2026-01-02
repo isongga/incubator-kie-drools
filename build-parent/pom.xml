@@ -135,6 +135,8 @@
     <version.org.mockito>4.11.0</version.org.mockito>
     <!-- Version of JMH -->
     <version.org.openjdk.jmh>1.21</version.org.openjdk.jmh>
+    <!-- Version of ASM for JSR-45 SMAP support -->
+    <version.org.ow2.asm>9.6</version.org.ow2.asm>
 
     <!-- In community builds productized is false, in product builds it's true to enable branding changes -->
     <org.kie.productized>false</org.kie.productized>
@@ -912,6 +914,13 @@
         <artifactId>jmh-generator-annprocess</artifactId>
         <version>${version.org.openjdk.jmh}</version>
         <scope>test</scope>
+      </dependency>
+
+      <!-- ASM for JSR-45 SMAP support -->
+      <dependency>
+        <groupId>org.ow2.asm</groupId>
+        <artifactId>asm</artifactId>
+        <version>${version.org.ow2.asm}</version>
       </dependency>
 
       <dependency>

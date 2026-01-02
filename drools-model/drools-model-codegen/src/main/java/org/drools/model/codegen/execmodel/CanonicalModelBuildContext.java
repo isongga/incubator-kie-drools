@@ -61,7 +61,7 @@ public class CanonicalModelBuildContext extends BuildContext {
         return allCompiledClasses;
     }
 
-    public Collection<String> getNotOwnedModelFiles(Map<String, ModelBuilderImpl> modelBuilders, String kBaseName) {
+    public Collection<String> getNotOwnedModelFiles(Map<String, ModelBuilderImpl<PackageSources>> modelBuilders, String kBaseName) {
         Collection<String> notOwned = notOwnedResources.get(kBaseName);
         if (notOwned == null) {
             return Collections.emptyList();

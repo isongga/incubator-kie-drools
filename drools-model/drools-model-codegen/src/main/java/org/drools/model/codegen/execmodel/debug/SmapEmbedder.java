@@ -20,8 +20,8 @@ package org.drools.model.codegen.execmodel.debug;
 
 import java.util.Map;
 
-import org.drools.wiring.api.classloader.ProjectClassLoader.MemoryFileSystem;
-import org.drools.wiring.api.util.PortablePath;
+import org.drools.compiler.compiler.io.memory.MemoryFileSystem;
+import org.drools.util.PortablePath;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;

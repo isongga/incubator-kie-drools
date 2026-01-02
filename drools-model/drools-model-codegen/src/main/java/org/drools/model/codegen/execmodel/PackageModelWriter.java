@@ -17,12 +17,7 @@
 
 package org.drools.model.codegen.execmodel;
 
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import com.github.javaparser.ast.CompilationUnit;
@@ -214,6 +209,7 @@ public class PackageModelWriter {
         int statementCount = userStatements.size();
         boolean hasMappings = false;
 
+        int mappedCount = 0;  // Track actually mapped statements
         for (int i = 0; i < statementCount; i++) {
             com.github.javaparser.ast.stmt.Statement stmt = userStatements.get(i);
             if (!stmt.getRange().isPresent()) {
@@ -223,14 +219,15 @@ public class PackageModelWriter {
             int javaLine = stmt.getRange().get().begin.line;
 
             // Map statement to proportional DRL line
-            // Formula: drlLine = drlStartLine + (i * drlLineCount / statementCount)
-            int relativeDrlLine = (i * drlLineCount) / statementCount;
+            // Formula: drlLine = drlStartLine + (mappedCount * drlLineCount / statementCount)
+            int relativeDrlLine = (mappedCount * drlLineCount) / statementCount;
             int drlLine = drlStartLine + relativeDrlLine;
 
             // Ensure drlLine doesn't exceed drlEndLine
             drlLine = Math.min(drlLine, drlEndLine);
 
             smapGen.addLineMapping(drlLine, javaLine, fileId);
+            mappedCount++;  // Increment only when actually mapped
             hasMappings = true;
         }
 

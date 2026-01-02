@@ -52,6 +52,7 @@ import org.drools.model.codegen.execmodel.CanonicalModelKieProject;
 import org.drools.model.codegen.execmodel.ModelBuilderImpl;
 import org.drools.model.codegen.execmodel.ModelSourceClass;
 import org.drools.model.codegen.execmodel.ModelWriter;
+import org.drools.model.codegen.execmodel.PackageSources;
 import org.drools.modelcompiler.CanonicalKieModule;
 import org.kie.api.KieServices;
 import org.kie.api.builder.KieBuilder;
@@ -232,7 +233,7 @@ public class GenerateModelExecutor {
                 ModelWriter modelWriter = new ModelWriter();
 
                 Map<String, List<String>> modelsByKBase = new HashMap<>();
-                for (Map.Entry<String, ModelBuilderImpl> modelBuilder : modelBuilders.entrySet()) {
+                for (Map.Entry<String, ModelBuilderImpl<PackageSources>> modelBuilder : modelBuilders.entrySet()) {
                     ModelWriter.Result result = modelWriter.writeModel(srcMfs,
                                                                        modelBuilder.getValue().getPackageSources());
                     modelFiles.addAll(result.getModelFiles());
