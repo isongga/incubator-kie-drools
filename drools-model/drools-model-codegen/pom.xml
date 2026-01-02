@@ -72,6 +72,13 @@
             <artifactId>drools-mvel-compiler</artifactId>
         </dependency>
 
+        <!-- ASM for SMAP bytecode embedding (JSR-45 debugging support) -->
+        <dependency>
+            <groupId>org.ow2.asm</groupId>
+            <artifactId>asm</artifactId>
+            <version>9.6</version>
+        </dependency>
+
         <dependency>
             <groupId>org.openjdk.jmh</groupId>
             <artifactId>jmh-core</artifactId>

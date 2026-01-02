@@ -173,6 +173,9 @@ public class PackageModel {
 
     private final Map<String, CreatedClass> lambdaClasses = new ConcurrentHashMap<>();
 
+    // JSR-45 debugging support: RHS line number mappings
+    private final Map<String, org.drools.model.codegen.execmodel.debug.RHSLineInfo> rhsLineInfoMap = new ConcurrentHashMap<>();
+
     private boolean oneClassPerRule;
 
     private DroolsModelBuildContext context;
@@ -232,6 +235,35 @@ public class PackageModel {
 
     public Map<String, CreatedClass> getLambdaClasses() {
         return lambdaClasses;
+    }
+
+    /**
+     * Register RHS line information for a rule (JSR-45 debugging support).
+     *
+     * @param ruleId Unique rule identifier (e.g., "rule_OrderRule")
+     * @param lineInfo Line number information for RHS
+     */
+    public void registerRHSLineInfo(String ruleId, org.drools.model.codegen.execmodel.debug.RHSLineInfo lineInfo) {
+        rhsLineInfoMap.put(ruleId, lineInfo);
+    }
+
+    /**
+     * Get RHS line info for a rule (JSR-45 debugging support).
+     *
+     * @param ruleId Unique rule identifier
+     * @return RHS line information, or null if not found
+     */
+    public org.drools.model.codegen.execmodel.debug.RHSLineInfo getRHSLineInfo(String ruleId) {
+        return rhsLineInfoMap.get(ruleId);
+    }
+
+    /**
+     * Get all RHS line info (JSR-45 debugging support).
+     *
+     * @return Map of ruleId -> RHSLineInfo
+     */
+    public Map<String, org.drools.model.codegen.execmodel.debug.RHSLineInfo> getAllRHSLineInfo() {
+        return Collections.unmodifiableMap(rhsLineInfoMap);
     }
 
     public boolean isOneClassPerRule() {

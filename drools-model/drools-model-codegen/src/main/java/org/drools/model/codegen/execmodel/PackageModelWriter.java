@@ -17,8 +17,19 @@
 
 package org.drools.model.codegen.execmodel;
 
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
+
+import com.github.javaparser.ast.CompilationUnit;
+import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
+import com.github.javaparser.ast.body.MethodDeclaration;
+import org.drools.model.codegen.execmodel.debug.DroolsSmapGenerator;
+import org.drools.model.codegen.execmodel.debug.RHSLineInfo;
 
 import static org.drools.model.codegen.execmodel.PackageModel.DOMAIN_CLASSESS_METADATA_FILE_NAME;
 
@@ -75,6 +86,211 @@ public class PackageModelWriter {
 
     public PackageModel getPackageModel() {
         return packageModel;
+    }
+
+    /**
+     * Generate SMAP (Source Map) for all rule classes (JSR-45 debugging support).
+     *
+     * <p>This method generates JSR-45 compliant SMAP content for each generated rule class,
+     * mapping Java bytecode lines back to DRL source lines. The SMAP is later embedded into
+     * the .class file's SourceDebugExtension attribute by {@link org.drools.model.codegen.execmodel.debug.SmapEmbedder}.
+     *
+     * @return Map of fully qualified class name -> SMAP content
+     */
+    public Map<String, String> generateSmapForRules() {
+        // Check if SMAP generation is enabled
+        if (!packageModel.getConfiguration().isSmapEnabled()) {
+            return Collections.emptyMap();
+        }
+
+        Map<String, String> smapMap = new HashMap<>();
+
+        // Get all CompilationUnits (main + additional rule classes)
+        PackageModel.RuleSourceResult ruleSourceResult = packageModel.getRulesSource();
+        Collection<CompilationUnit> allUnits = new java.util.ArrayList<>();
+        allUnits.add(ruleSourceResult.getMainRuleClass());
+        allUnits.addAll(ruleSourceResult.getModelClasses());
+
+        // Generate SMAP for each CompilationUnit
+        for (CompilationUnit cu : allUnits) {
+            String smap = generateSmapForCompilationUnit(cu);
+            if (smap != null) {
+                // Extract fully qualified class name
+                String fullClassName = extractFullClassName(cu);
+                if (fullClassName != null) {
+                    smapMap.put(fullClassName, smap);
+                }
+            }
+        }
+
+        return smapMap;
+    }
+
+    /**
+     * Generate SMAP for a single CompilationUnit.
+     */
+    private String generateSmapForCompilationUnit(CompilationUnit cu) {
+        // Extract class info
+        Optional<ClassOrInterfaceDeclaration> classOpt = cu.findFirst(ClassOrInterfaceDeclaration.class);
+        if (!classOpt.isPresent()) {
+            return null;
+        }
+
+        String simpleClassName = classOpt.get().getNameAsString();
+        String outputFileName = simpleClassName + ".java";
+
+        // Create SMAP generator
+        DroolsSmapGenerator smapGen = new DroolsSmapGenerator(outputFileName);
+
+        // Register all DRL files and build fileId map
+        Map<String, Integer> fileIdMap = new HashMap<>();
+        Map<String, RHSLineInfo> allLineInfo = packageModel.getAllRHSLineInfo();
+
+        for (RHSLineInfo lineInfo : allLineInfo.values()) {
+            String drlFilePath = lineInfo.getDrlFilePath();
+            if (!fileIdMap.containsKey(drlFilePath)) {
+                int fileId = smapGen.addInputFile(lineInfo.getDrlFileName(), drlFilePath);
+                fileIdMap.put(drlFilePath, fileId);
+            }
+        }
+
+        // If no DRL files registered, skip SMAP generation
+        if (fileIdMap.isEmpty()) {
+            return null;
+        }
+
+        // Phase 3: Statement-level precise mapping
+        boolean hasMappings = false;
+        for (MethodDeclaration method : cu.findAll(MethodDeclaration.class)) {
+            String methodName = method.getNameAsString();
+            RHSLineInfo lineInfo = packageModel.getRHSLineInfo(methodName);
+
+            if (lineInfo != null && method.getRange().isPresent() && method.getBody().isPresent()) {
+                Integer fileId = fileIdMap.get(lineInfo.getDrlFilePath());
+                if (fileId != null) {
+                    hasMappings |= generateStatementLevelMappings(method, lineInfo, fileId, smapGen);
+                }
+            }
+        }
+
+        // Generate SMAP only if we have mappings
+        return hasMappings ? smapGen.generate() : null;
+    }
+
+    /**
+     * Generate statement-level SMAP mappings for a rule method (Phase 3).
+     *
+     * <p>This method analyzes the generated method body and creates precise mappings
+     * from Java statements to DRL source lines, filtering out framework-injected code.
+     *
+     * @param method Rule method declaration
+     * @param lineInfo DRL line information for this rule
+     * @param fileId SMAP file ID for the DRL source
+     * @param smapGen SMAP generator
+     * @return true if any mappings were created
+     */
+    private boolean generateStatementLevelMappings(MethodDeclaration method, RHSLineInfo lineInfo,
+                                                    int fileId, DroolsSmapGenerator smapGen) {
+        com.github.javaparser.ast.stmt.BlockStmt body = method.getBody().get();
+
+        // Collect all user code statements (filter out framework code)
+        List<com.github.javaparser.ast.stmt.Statement> userStatements = new ArrayList<>();
+        for (com.github.javaparser.ast.stmt.Statement stmt : body.getStatements()) {
+            if (isUserCodeStatement(stmt)) {
+                userStatements.add(stmt);
+            }
+        }
+
+        if (userStatements.isEmpty()) {
+            return false;
+        }
+
+        // Calculate DRL line range for this RHS
+        int drlStartLine = lineInfo.getDrlStartLine();
+        int drlEndLine = lineInfo.getDrlEndLine();
+        int drlLineCount = Math.max(1, drlEndLine - drlStartLine + 1);
+
+        // Distribute user statements across DRL line range
+        int statementCount = userStatements.size();
+        boolean hasMappings = false;
+
+        for (int i = 0; i < statementCount; i++) {
+            com.github.javaparser.ast.stmt.Statement stmt = userStatements.get(i);
+            if (!stmt.getRange().isPresent()) {
+                continue;
+            }
+
+            int javaLine = stmt.getRange().get().begin.line;
+
+            // Map statement to proportional DRL line
+            // Formula: drlLine = drlStartLine + (i * drlLineCount / statementCount)
+            int relativeDrlLine = (i * drlLineCount) / statementCount;
+            int drlLine = drlStartLine + relativeDrlLine;
+
+            // Ensure drlLine doesn't exceed drlEndLine
+            drlLine = Math.min(drlLine, drlEndLine);
+
+            smapGen.addLineMapping(drlLine, javaLine, fileId);
+            hasMappings = true;
+        }
+
+        return hasMappings;
+    }
+
+    /**
+     * Check if a statement is user code (not framework-injected code).
+     *
+     * <p>Framework code includes:
+     * <ul>
+     *   <li>Variable declarations for BitMask, InternalFactHandle</li>
+     *   <li>Calls to drools.update(), drools.insert(), drools.delete()</li>
+     *   <li>Temporary variables with __ prefix</li>
+     * </ul>
+     *
+     * @param stmt Statement to check
+     * @return true if this is user code, false if framework code
+     */
+    private boolean isUserCodeStatement(com.github.javaparser.ast.stmt.Statement stmt) {
+        String stmtStr = stmt.toString();
+
+        // Framework code patterns
+        if (stmtStr.contains("BitMask") ||
+            stmtStr.contains("InternalFactHandle") ||
+            stmtStr.contains("AllSetButLastBitMask")) {
+            return false;
+        }
+
+        // drools.update/insert/delete are framework calls (user code uses modify{})
+        if (stmtStr.contains("drools.update(") ||
+            stmtStr.contains("drools.insert(") ||
+            stmtStr.contains("drools.delete(")) {
+            return false;
+        }
+
+        // Variables with __ prefix are framework-generated
+        if (stmtStr.matches(".*\\b__\\w+.*")) {
+            return false;
+        }
+
+        // Assume everything else is user code
+        return true;
+    }
+
+    /**
+     * Extract fully qualified class name from CompilationUnit.
+     */
+    private String extractFullClassName(CompilationUnit cu) {
+        Optional<ClassOrInterfaceDeclaration> classOpt = cu.findFirst(ClassOrInterfaceDeclaration.class);
+        if (!classOpt.isPresent()) {
+            return null;
+        }
+
+        String simpleClassName = classOpt.get().getNameAsString();
+        String packageName = cu.getPackageDeclaration()
+                .map(pd -> pd.getNameAsString())
+                .orElse("");
+
+        return packageName.isEmpty() ? simpleClassName : packageName + "." + simpleClassName;
     }
 
     public static class DomainClassesMetadata {

@@ -102,7 +102,80 @@ abstract class MaterializedLambda {
 
         String fullContents = packageDeclaration + "\n" + renamedContents;
 
-        return new CreatedClass(fullContents, className, isolatedPackageName);
+        // JSR-45 debugging support: Generate SMAP for lambda classes (Phase 4)
+        String smapContent = generateLambdaSmap(className, classDeclaration);
+
+        return new CreatedClass(fullContents, className, isolatedPackageName, smapContent);
+    }
+
+    /**
+     * Generate SMAP for externalized lambda class (JSR-45 debugging support).
+     *
+     * <p>For MaterializedLambdaConsequence with RHSLineInfo, generates an independent SMAP
+     * mapping the lambda's execute() method back to the DRL RHS source lines.
+     *
+     * @param className Lambda class name
+     * @param classDeclaration Lambda class AST
+     * @return SMAP string, or null if not applicable
+     */
+    private String generateLambdaSmap(String className, EnumDeclaration classDeclaration) {
+        // Only MaterializedLambdaConsequence has RHS line info
+        if (!(this instanceof MaterializedLambdaConsequence)) {
+            return null;
+        }
+
+        MaterializedLambdaConsequence conseq = (MaterializedLambdaConsequence) this;
+        org.drools.model.codegen.execmodel.debug.RHSLineInfo lineInfo = conseq.getRhsLineInfo();
+
+        if (lineInfo == null) {
+            return null;
+        }
+
+        // Create SMAP generator for this lambda class
+        org.drools.model.codegen.execmodel.debug.DroolsSmapGenerator smapGen =
+            new org.drools.model.codegen.execmodel.debug.DroolsSmapGenerator(className + ".java");
+
+        // Register DRL source file
+        int fileId = smapGen.addInputFile(lineInfo.getDrlFileName(), lineInfo.getDrlFilePath());
+
+        // Find the execute() method in the lambda class
+        java.util.Optional<MethodDeclaration> executeMethod =
+            classDeclaration.getMethods().stream()
+                .filter(m -> "execute".equals(m.getNameAsString()))
+                .findFirst();
+
+        if (!executeMethod.isPresent() || !executeMethod.get().getBody().isPresent()) {
+            return null;
+        }
+
+        // Generate statement-level mappings for the execute() method body
+        // (Similar to Phase 3 logic, but for lambda method)
+        BlockStmt body = executeMethod.get().getBody().get();
+        java.util.List<Statement> statements = body.getStatements();
+
+        if (statements.isEmpty()) {
+            return null;
+        }
+
+        // Map statements proportionally to DRL RHS line range
+        int drlStartLine = lineInfo.getDrlStartLine();
+        int drlEndLine = lineInfo.getDrlEndLine();
+        int drlLineCount = Math.max(1, drlEndLine - drlStartLine + 1);
+
+        for (int i = 0; i < statements.size(); i++) {
+            Statement stmt = statements.get(i);
+            if (!stmt.getRange().isPresent()) {
+                continue;
+            }
+
+            int javaLine = stmt.getRange().get().begin.line;
+            int relativeDrlLine = (i * drlLineCount) / statements.size();
+            int drlLine = Math.min(drlStartLine + relativeDrlLine, drlEndLine);
+
+            smapGen.addLineMapping(drlLine, javaLine, fileId);
+        }
+
+        return smapGen.generate();
     }
 
     /*

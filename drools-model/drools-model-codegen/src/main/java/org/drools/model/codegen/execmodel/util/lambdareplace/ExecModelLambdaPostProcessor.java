@@ -83,8 +83,10 @@ public class ExecModelLambdaPostProcessor {
     private final Collection<String> staticImports;
     private final Map<LambdaExpr, java.lang.reflect.Type> lambdaReturnTypes;
     private final Map<String, PredicateInformation> debugPredicateInformation;
+    private final Map<String, org.drools.model.codegen.execmodel.debug.RHSLineInfo> rhsLineInfoMap;  // JSR-45 debugging
     private final CompilationUnit cu;
     private final boolean isParallel;
+    private final org.drools.compiler.builder.impl.KnowledgeBuilderConfigurationImpl kbuilderConfig;  // JSR-45: SMAP configuration
 
     private final List<Runnable> toBeReplacedLambdas = Collections.synchronizedList(new ArrayList<>());
 
@@ -104,8 +106,10 @@ public class ExecModelLambdaPostProcessor {
         this.staticImports = pkgModel.getStaticImports();
         this.lambdaReturnTypes = pkgModel.getLambdaReturnTypes();
         this.debugPredicateInformation = pkgModel.getAllConstraintsMap();
+        this.rhsLineInfoMap = pkgModel.getAllRHSLineInfo();  // JSR-45 debugging
         this.cu = cu;
         this.isParallel = pkgModel.getConfiguration().getOption(ParallelLambdaExternalizationOption.KEY).isLambdaExternalizationParallel();
+        this.kbuilderConfig = (org.drools.compiler.builder.impl.KnowledgeBuilderConfigurationImpl) pkgModel.getConfiguration();  // JSR-45: SMAP configuration
     }
 
     public ExecModelLambdaPostProcessor(String packageName,
@@ -123,8 +127,10 @@ public class ExecModelLambdaPostProcessor {
         this.staticImports = staticImports;
         this.lambdaReturnTypes = lambdaReturnTypes;
         this.debugPredicateInformation = debugPredicateInformation;
+        this.rhsLineInfoMap = new java.util.HashMap<>();  // JSR-45: empty for compatibility
         this.cu = cu;
         this.isParallel = isParallel;
+        this.kbuilderConfig = null;  // JSR-45: not available in this constructor, SMAP disabled
     }
 
     public void convertLambdas() {
@@ -180,7 +186,8 @@ public class ExecModelLambdaPostProcessor {
         createStream(executeMethods)
                 .forEach(methodCallExpr -> {
                     List<MaterializedLambda.BitMaskVariable> bitMaskVariables = findBitMaskFields(methodCallExpr);
-                    extractLambdaFromMethodCall(methodCallExpr, (a) -> new MaterializedLambdaConsequence(packageName, ruleClassName, bitMaskVariables));
+                    org.drools.model.codegen.execmodel.debug.RHSLineInfo rhsLineInfo = getRHSLineInfo(methodCallExpr);
+                    extractLambdaFromMethodCall(methodCallExpr, (a) -> new MaterializedLambdaConsequence(packageName, ruleClassName, bitMaskVariables, rhsLineInfo));
                 });
 
         toBeReplacedLambdas.forEach(Runnable::run);
@@ -193,6 +200,24 @@ public class ExecModelLambdaPostProcessor {
     private PredicateInformation getPredicateInformation(Optional<String> exprId) {
         return exprId.flatMap(e -> Optional.ofNullable(debugPredicateInformation.get(e)))
                 .orElse(PredicateInformation.EMPTY_PREDICATE_INFORMATION);
+    }
+
+    /**
+     * Get RHS line information for the rule method containing this method call (JSR-45 debugging).
+     * @param methodCallExpr Method call expression (typically an execute() call)
+     * @return RHSLineInfo, or null if not found or SMAP is disabled
+     */
+    private org.drools.model.codegen.execmodel.debug.RHSLineInfo getRHSLineInfo(MethodCallExpr methodCallExpr) {
+        // Check if SMAP generation is enabled
+        if (kbuilderConfig == null || !kbuilderConfig.isSmapEnabled()) {
+            return null;
+        }
+
+        // Find the enclosing method declaration
+        return methodCallExpr.findAncestor(MethodDeclaration.class)
+                .map(MethodDeclaration::getNameAsString)
+                .map(rhsLineInfoMap::get)
+                .orElse(null);
     }
 
     private void convertTemporalExpr(MethodCallExpr methodCallExpr) {

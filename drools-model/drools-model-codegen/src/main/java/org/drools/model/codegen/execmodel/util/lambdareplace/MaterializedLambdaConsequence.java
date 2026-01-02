@@ -36,10 +36,26 @@ public class MaterializedLambdaConsequence extends MaterializedLambda {
 
     private final static String CLASS_NAME_PREFIX = "LambdaConsequence";
     private final List<BitMaskVariable> bitMaskVariables;
+    private final org.drools.model.codegen.execmodel.debug.RHSLineInfo rhsLineInfo;  // JSR-45 debugging support
 
     MaterializedLambdaConsequence(String packageName, String ruleClassName, List<BitMaskVariable> bitMaskVariables) {
+        this(packageName, ruleClassName, bitMaskVariables, null);
+    }
+
+    MaterializedLambdaConsequence(String packageName, String ruleClassName,
+                                   List<BitMaskVariable> bitMaskVariables,
+                                   org.drools.model.codegen.execmodel.debug.RHSLineInfo rhsLineInfo) {
         super(packageName, ruleClassName);
         this.bitMaskVariables = bitMaskVariables;
+        this.rhsLineInfo = rhsLineInfo;
+    }
+
+    /**
+     * Get RHS line information for SMAP generation (JSR-45 debugging support).
+     * @return RHSLineInfo, or null if not available
+     */
+    public org.drools.model.codegen.execmodel.debug.RHSLineInfo getRhsLineInfo() {
+        return rhsLineInfo;
     }
 
     @Override

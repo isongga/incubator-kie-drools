@@ -80,6 +80,9 @@ public class KnowledgeBuilderConfigurationImpl extends BaseConfiguration<Knowled
 
     public static final String                DEFAULT_PACKAGE = "defaultpkg";
 
+    // JSR-45 debugging support: SMAP generation enable/disable
+    public static final String                PROPERTY_ENABLE_SMAP = "drools.debug.enableSmap";
+
     public static final ConfigurationKey<KnowledgeBuilderConfigurationImpl> KEY = new ConfigurationKey<>("Base");
 
     private final Map<String, DialectConfiguration> dialectConfigurations = new HashMap<>();
@@ -90,6 +93,8 @@ public class KnowledgeBuilderConfigurationImpl extends BaseConfiguration<Knowled
     private String                            defaultPackageName;
 
     private Map<String, ResultSeverity>       severityMap;
+
+    private boolean                           smapEnabled = true;  // JSR-45: enabled by default
 
     private CompilationCache                  compilationCache        = null;
     private static final Logger log = LoggerFactory.getLogger(KnowledgeBuilderConfigurationImpl.class);
@@ -113,6 +118,11 @@ public class KnowledgeBuilderConfigurationImpl extends BaseConfiguration<Knowled
                     getProperties().getProperty(DefaultPackageNameOption.PROPERTY_NAME,
                                                 DEFAULT_PACKAGE));
 
+        // JSR-45 debugging support: Initialize SMAP enable/disable from system property
+        String smapProp = System.getProperty(PROPERTY_ENABLE_SMAP);
+        if (smapProp != null) {
+            this.smapEnabled = Boolean.parseBoolean(smapProp);
+        }
     }
 
     protected ClassLoader getFunctionFactoryClassLoader() {
@@ -327,6 +337,14 @@ public class KnowledgeBuilderConfigurationImpl extends BaseConfiguration<Knowled
 
     public boolean isPreCompiled() {
         return this.compilationCache != null;
+    }
+
+    public boolean isSmapEnabled() {
+        return smapEnabled;
+    }
+
+    public void setSmapEnabled(boolean enabled) {
+        this.smapEnabled = enabled;
     }
 
 }

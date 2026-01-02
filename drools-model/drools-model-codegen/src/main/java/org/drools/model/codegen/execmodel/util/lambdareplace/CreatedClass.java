@@ -26,11 +26,17 @@ public class CreatedClass {
     private final String packageName;
     private final String canonicalName;
     private final String sourcePath;
+    private final String smapContent;  // JSR-45 SMAP for this lambda class (null if not applicable)
 
     public CreatedClass(String contents, String className, String packageName) {
+        this(contents, className, packageName, null);
+    }
+
+    public CreatedClass(String contents, String className, String packageName, String smapContent) {
         this.className = className;
         this.packageName = packageName;
         this.contents = contents;
+        this.smapContent = smapContent;
         this.canonicalName = packageName + "." + className;
         this.sourcePath = this.canonicalName.replace('.', '/') + ".java";
     }
@@ -64,5 +70,17 @@ public class CreatedClass {
 
     public String getContents() {
         return contents;
+    }
+
+    /**
+     * Get SMAP content for this lambda class (JSR-45 debugging support).
+     * @return SMAP string, or null if not applicable
+     */
+    public String getSmapContent() {
+        return smapContent;
+    }
+
+    public String getCanonicalName() {
+        return canonicalName;
     }
 }

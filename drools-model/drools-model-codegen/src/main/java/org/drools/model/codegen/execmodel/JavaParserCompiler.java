@@ -74,6 +74,20 @@ public class JavaParserCompiler {
     }
 
     public static Map<String, Class<?>> compileAll(BuildResultCollector resultAccumulator, ClassLoader classLoader, List<GeneratedClassWithPackage> classes) {
+        return compileAll(resultAccumulator, classLoader, classes, null);
+    }
+
+    /**
+     * Compile all generated classes and optionally embed SMAP for JSR-45 debugging.
+     *
+     * @param resultAccumulator Error collector
+     * @param classLoader Parent class loader
+     * @param classes Generated classes to compile
+     * @param smapMap Map of className -> SMAP content (null or empty to skip SMAP embedding)
+     * @return Map of className -> loaded Class
+     */
+    public static Map<String, Class<?>> compileAll(BuildResultCollector resultAccumulator, ClassLoader classLoader,
+                                                    List<GeneratedClassWithPackage> classes, Map<String, String> smapMap) {
         if (classes == null || classes.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -90,6 +104,11 @@ public class JavaParserCompiler {
                 resultAccumulator.addBuilderResult(new CompilationProblemErrorResult(new CompilationProblemAdapter( error )));
             }
             return Collections.emptyMap();
+        }
+
+        // JSR-45 debugging support: Embed SMAP into compiled bytecode
+        if (smapMap != null && !smapMap.isEmpty()) {
+            org.drools.model.codegen.execmodel.debug.SmapEmbedder.embedSmap(trgMfs, smapMap);
         }
 
         InternalClassLoader internalClassLoader = AccessController.doPrivileged((PrivilegedAction<InternalClassLoader>) () -> new InternalClassLoader( classLoader, trgMfs ));

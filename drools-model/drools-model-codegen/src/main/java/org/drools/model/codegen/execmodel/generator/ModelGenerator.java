@@ -237,6 +237,33 @@ public class ModelGenerator {
         }
 
         final String ruleMethodName = "rule_" + toId(ruleDescr.getName());
+
+        // JSR-45 debugging support: Extract and register RHS line information
+        int consequenceLine = ruleDescr.getConsequenceLine();
+        int ruleEndLine = ruleDescr.getEndLine();
+        org.kie.api.io.Resource resource = ruleDescr.getResource();
+
+        if (resource != null && consequenceLine > 0) {
+            String drlFilePath = resource.getSourcePath();
+            if (drlFilePath != null) {
+                // Extract file name from path (handle both / and \ separators)
+                String drlFileName = drlFilePath.substring(
+                    Math.max(drlFilePath.lastIndexOf('/'), drlFilePath.lastIndexOf('\\')) + 1
+                );
+
+                // Create and register RHS line info
+                org.drools.model.codegen.execmodel.debug.RHSLineInfo lineInfo =
+                    new org.drools.model.codegen.execmodel.debug.RHSLineInfo(
+                        ruleDescr.getName(),
+                        drlFileName,
+                        drlFilePath,
+                        consequenceLine,
+                        ruleEndLine
+                    );
+                packageModel.registerRHSLineInfo(ruleMethodName, lineInfo);
+            }
+        }
+
         MethodDeclaration ruleMethod = new MethodDeclaration(NodeList.nodeList(Modifier.publicModifier(), Modifier.staticModifier()), toClassOrInterfaceType( Rule.class ), ruleMethodName);
 
         ruleMethod.setJavadocComment(" Rule name: " + ruleDescr.getName() + " ");

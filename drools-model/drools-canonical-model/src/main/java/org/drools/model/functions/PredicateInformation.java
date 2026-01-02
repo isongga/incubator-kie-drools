@@ -35,6 +35,9 @@ public class PredicateInformation {
     private final String stringConstraint;
     private final Set<RuleDef> ruleDefs = new TreeSet<>();
 
+    // JSR-45 debugging support: LHS constraint line number
+    private int drlLineNumber = -1;
+
     public static final int MAX_RULE_DEFS = Integer.getInteger("drools.predicateInformation.maxRuleDefs", 10);
     private boolean moreThanMaxRuleDefs = false;
 
@@ -47,8 +50,29 @@ public class PredicateInformation {
         this(stringConstraint, new String[]{ruleName, ruleFileName});
     }
 
+    public PredicateInformation(String stringConstraint, String ruleName, String ruleFileName, int drlLineNumber) {
+        this(stringConstraint, ruleName, ruleFileName);
+        this.drlLineNumber = drlLineNumber;
+    }
+
     public String getStringConstraint() {
         return stringConstraint;
+    }
+
+    /**
+     * Get DRL line number for this constraint (JSR-45 debugging support).
+     * @return DRL line number (1-based), or -1 if not set
+     */
+    public int getDrlLineNumber() {
+        return drlLineNumber;
+    }
+
+    /**
+     * Set DRL line number for this constraint (JSR-45 debugging support).
+     * @param drlLineNumber DRL line number (1-based)
+     */
+    public void setDrlLineNumber(int drlLineNumber) {
+        this.drlLineNumber = drlLineNumber;
     }
 
     public Set<RuleDef> getRuleDefs() {

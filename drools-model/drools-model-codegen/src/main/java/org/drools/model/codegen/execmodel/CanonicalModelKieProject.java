@@ -84,6 +84,9 @@ public class CanonicalModelKieProject extends KieModuleKieProject {
         Collection<String> sourceFiles = new HashSet<>();
         Collection<String> ruleUnitClassNames = new HashSet<>();
 
+        // JSR-45 debugging support: Collect SMAP from all packages
+        Map<String, String> allSmapMaps = new HashMap<>();
+
         Map<String, List<String>> modelsByKBase = new HashMap<>();
         for (Map.Entry<String, ModelBuilderImpl> modelBuilder : modelBuilders.entrySet()) {
             ModelWriter.Result result = modelWriter.writeModel( srcMfs, modelBuilder.getValue().getPackageSources() );
@@ -95,6 +98,21 @@ public class CanonicalModelKieProject extends KieModuleKieProject {
             modelFilesForKieBase.addAll( result.getModelFiles() );
             modelFilesForKieBase.addAll( ((CanonicalModelBuildContext) buildContext).getNotOwnedModelFiles(modelBuilders, modelBuilder.getKey()) );
             modelsByKBase.put( modelBuilder.getKey(), modelFilesForKieBase );
+
+            // JSR-45 debugging support: Generate SMAP for each package
+            for (PackageModel pkgModel : modelBuilder.getValue().getPackageModels()) {
+                PackageModelWriter packageModelWriter = new PackageModelWriter(pkgModel);
+                Map<String, String> packageSmapMap = packageModelWriter.generateSmapForRules();
+                allSmapMaps.putAll(packageSmapMap);
+
+                // JSR-45 debugging support: Collect SMAP from externalized lambda classes
+                for (org.drools.model.codegen.execmodel.util.lambdareplace.CreatedClass lambdaClass : pkgModel.getLambdaClasses().values()) {
+                    String lambdaSmap = lambdaClass.getSmapContent();
+                    if (lambdaSmap != null) {
+                        allSmapMaps.put(lambdaClass.getCanonicalName(), lambdaSmap);
+                    }
+                }
+            }
         }
 
         InternalKieModule kieModule = getInternalKieModule();
@@ -120,6 +138,11 @@ public class CanonicalModelKieProject extends KieModuleKieProject {
 
         for (CompilationProblem problem : res.getWarnings()) {
             buildContext.getMessages().addMessage(new CompilationProblemAdapter(problem));
+        }
+
+        // JSR-45 debugging support: Embed SMAP into compiled bytecode (only if no errors)
+        if (res.getErrors().length == 0 && !allSmapMaps.isEmpty()) {
+            org.drools.model.codegen.execmodel.debug.SmapEmbedder.embedSmap(trgMfs, allSmapMaps);
         }
 
         if (ProjectClassLoader.isEnableStoreFirst()) {
