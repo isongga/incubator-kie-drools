@@ -69,6 +69,8 @@ import org.drools.model.codegen.execmodel.generator.visitor.ModelGeneratorVisito
 import org.drools.util.TypeResolver;
 import org.kie.internal.builder.conf.ParallelRulesBuildThresholdOption;
 import org.kie.internal.ruleunit.RuleUnitDescription;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static com.github.javaparser.StaticJavaParser.parseExpression;
 import static org.drools.kiesession.session.StatefulKnowledgeSessionImpl.DEFAULT_RULE_UNIT;
@@ -94,6 +96,8 @@ import static org.drools.modelcompiler.util.StringUtil.toId;
 import static org.drools.modelcompiler.util.TimerUtil.validateTimer;
 
 public class ModelGenerator {
+
+    private static final Logger logger = LoggerFactory.getLogger(ModelGenerator.class);
 
     private static final Map<String, String> attributesMap = new HashMap<>();
 
@@ -258,7 +262,7 @@ public class ModelGenerator {
                     !drlFilePath.startsWith("file:") && !drlFilePath.startsWith("classpath:")) {
                     // Looks like a bare filename - create a reasonable path for SMAP
                     effectiveDrlFilePath = "src/main/resources/" + packageDescr.getNamespace().replace('.', '/') + "/" + drlFileName;
-                    System.out.println("[SMAP DEBUG] DRL loaded from string, using synthetic path: " + effectiveDrlFilePath);
+                    logger.debug("DRL loaded from string, using synthetic path: {}", effectiveDrlFilePath);
                 }
 
                 // Create and register RHS line info

@@ -20,6 +20,8 @@ import java.io.IOException;
 import java.io.InputStream;
 
 import org.drools.model.codegen.execmodel.BaseModelTest;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.kie.api.KieServices;
 import org.kie.api.builder.KieBuilder;
@@ -39,8 +41,23 @@ public class SmapVerificationTest extends BaseModelTest {
         super(testRunType);
     }
 
+    @Before
+    public void enableSmap() {
+        System.setProperty("drools.debug.enableSmap", "true");
+    }
+
+    @After
+    public void disableSmap() {
+        System.clearProperty("drools.debug.enableSmap");
+    }
+
     @Test
     public void testSmapEmbeddedInGeneratedRuleClass() throws Exception {
+        // SMAP only works with executable model
+        if (testRunType == RUN_TYPE.STANDARD_FROM_DRL) {
+            return;
+        }
+
         String drl =
                 "package org.drools.test.smap\n" +
                 "import org.drools.model.codegen.execmodel.debug.Customer\n" +
@@ -85,6 +102,11 @@ public class SmapVerificationTest extends BaseModelTest {
 
     @Test
     public void testSmapWithModifyStatement() throws Exception {
+        // SMAP only works with executable model
+        if (testRunType == RUN_TYPE.STANDARD_FROM_DRL) {
+            return;
+        }
+
         String drl =
                 "package org.drools.test.smap.modify\n" +
                 "import org.drools.model.codegen.execmodel.debug.Customer\n" +

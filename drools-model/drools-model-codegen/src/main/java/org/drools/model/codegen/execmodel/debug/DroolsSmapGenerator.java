@@ -36,7 +36,7 @@ import org.slf4j.LoggerFactory;
  * <h2>JSR-45 Key Concepts:</h2>
  * <ul>
  *   <li><b>SMAP Line 2</b>: Output Java file name (e.g., "RulesXXXRuleMethods0.java")</li>
- *   <li><b>*F Section</b>: Lists INPUT DRL files with InputFileID (0-based)</li>
+ *   <li><b>*F Section</b>: Lists INPUT DRL files with InputFileID (1-based per JSR-45 spec)</li>
  *   <li><b>*L Section</b>: Line mappings (InputLine#InputFileID:OutputLine[,LineCount])</li>
  *   <li><b>One SMAP = One Output Class</b>: Each generated Java class has its own SMAP instance</li>
  * </ul>
@@ -66,7 +66,7 @@ public class DroolsSmapGenerator {
     private final Map<String, Integer> inputFileMap = new LinkedHashMap<>();  // DRL path -> InputFileID
     private final List<LineMapping> lineMappings = new ArrayList<>();
 
-    private int nextInputFileId = 0;          // Input FileID starts from 0
+    private int nextInputFileId = 1;          // Input FileID starts from 1 per JSR-45 spec
     private String defaultInputFile;          // First registered DRL file
     private int estimatedSmapSize = 0;        // Size monitoring
 
@@ -100,7 +100,7 @@ public class DroolsSmapGenerator {
      *
      * @param fileName DRL file name (e.g., "order.drl")
      * @param filePath Full path to DRL file (e.g., "src/main/resources/order.drl")
-     * @return InputFileID (0-based)
+     * @return InputFileID (1-based per JSR-45 spec)
      */
     public int addInputFile(String fileName, String filePath) {
         if (fileName == null || fileName.isEmpty()) {
@@ -284,7 +284,7 @@ public class DroolsSmapGenerator {
      * Format: InputLine#InputFileID:OutputLine[,LineCount]
      */
     private static class LineMapping {
-        final int inputFileId;    // Input DRL file ID (from *F section, 0-based)
+        final int inputFileId;    // Input DRL file ID (from *F section, 1-based)
         final int inputLine;      // DRL line number (1-based)
         final int outputLine;     // Java line number in output file (1-based)
         final int lineCount;      // Number of consecutive lines

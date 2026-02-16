@@ -111,93 +111,14 @@ abstract class MaterializedLambda {
 
     /**
      * Generate SMAP for externalized lambda class (JSR-45 debugging support).
-     *
-     * <p>For MaterializedLambdaConsequence with RHSLineInfo, generates an independent SMAP
-     * mapping the lambda's execute() method back to the DRL RHS source lines.
+     * Subclasses that support SMAP generation should override this method.
      *
      * @param className Lambda class name
      * @param classDeclaration Lambda class AST
-     * @return SMAP string, or null if not applicable
+     * @return SMAP string, or null if not applicable (default)
      */
-    private String generateLambdaSmap(String className, EnumDeclaration classDeclaration) {
-        // Only MaterializedLambdaConsequence has RHS line info
-        if (!(this instanceof MaterializedLambdaConsequence)) {
-            return null;
-        }
-
-        MaterializedLambdaConsequence conseq = (MaterializedLambdaConsequence) this;
-        org.drools.model.codegen.execmodel.debug.RHSLineInfo lineInfo = conseq.getRhsLineInfo();
-
-        if (lineInfo == null) {
-            return null;
-        }
-
-        // CRITICAL: Programmatically-created EnumDeclarations don't have Range info.
-        // We must parse the generated source to calculate ranges for SMAP generation.
-        try {
-            String enumSource = classDeclaration.toString();
-            CompilationUnit reparsedCU = com.github.javaparser.StaticJavaParser.parse(enumSource);
-            java.util.Optional<EnumDeclaration> reparsedEnum = reparsedCU.findFirst(EnumDeclaration.class);
-            if (reparsedEnum.isPresent()) {
-                classDeclaration = reparsedEnum.get();
-                System.out.println("[SMAP DEBUG] Re-parsed lambda class " + className + " to calculate ranges");
-            }
-        } catch (Exception e) {
-            System.out.println("[SMAP DEBUG] WARNING: Failed to re-parse lambda class " + className + ": " + e.getMessage());
-            // Continue with original declaration (won't have ranges, but we tried)
-        }
-
-        // Create SMAP generator for this lambda class
-        org.drools.model.codegen.execmodel.debug.DroolsSmapGenerator smapGen =
-            new org.drools.model.codegen.execmodel.debug.DroolsSmapGenerator(className + ".java");
-
-        // Register DRL source file
-        int fileId = smapGen.addInputFile(lineInfo.getDrlFileName(), lineInfo.getDrlFilePath());
-
-        // Find the execute() method in the lambda class
-        java.util.Optional<MethodDeclaration> executeMethod =
-            classDeclaration.getMethods().stream()
-                .filter(m -> "execute".equals(m.getNameAsString()))
-                .findFirst();
-
-        if (!executeMethod.isPresent() || !executeMethod.get().getBody().isPresent()) {
-            return null;
-        }
-
-        // Generate statement-level mappings for the execute() method body
-        // (Similar to Phase 3 logic, but for lambda method)
-        BlockStmt body = executeMethod.get().getBody().get();
-        java.util.List<Statement> statements = body.getStatements();
-
-        if (statements.isEmpty()) {
-            return null;
-        }
-
-        // Map statements proportionally to DRL RHS line range
-        int drlStartLine = lineInfo.getDrlStartLine();
-        int drlEndLine = lineInfo.getDrlEndLine();
-        int drlLineCount = Math.max(1, drlEndLine - drlStartLine + 1);
-
-        int mappedCount = 0;
-        int skippedCount = 0;
-        for (int i = 0; i < statements.size(); i++) {
-            Statement stmt = statements.get(i);
-            if (!stmt.getRange().isPresent()) {
-                skippedCount++;
-                continue;
-            }
-
-            int javaLine = stmt.getRange().get().begin.line;
-            int relativeDrlLine = (i * drlLineCount) / statements.size();
-            int drlLine = Math.min(drlStartLine + relativeDrlLine, drlEndLine);
-
-            smapGen.addLineMapping(drlLine, javaLine, fileId);
-            mappedCount++;
-        }
-
-        System.out.println("[SMAP DEBUG] Lambda " + className + ": created " + mappedCount + " mappings, skipped " + skippedCount + " statements without range");
-
-        return smapGen.generate();
+    protected String generateLambdaSmap(String className, EnumDeclaration classDeclaration) {
+        return null;
     }
 
     /*

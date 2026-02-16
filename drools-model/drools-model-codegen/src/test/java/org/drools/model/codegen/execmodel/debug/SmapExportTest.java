@@ -10,6 +10,8 @@ import org.drools.compiler.kie.builder.impl.KieBuilderImpl;
 import org.drools.compiler.compiler.io.memory.MemoryFileSystem;
 import org.drools.model.codegen.execmodel.BaseModelTest;
 import org.drools.util.PortablePath;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.kie.api.KieServices;
 import org.kie.api.builder.KieBuilder;
@@ -22,6 +24,16 @@ public class SmapExportTest extends BaseModelTest {
 
     public SmapExportTest(RUN_TYPE testRunType) {
         super(testRunType);
+    }
+
+    @Before
+    public void enableSmap() {
+        System.setProperty("drools.debug.enableSmap", "true");
+    }
+
+    @After
+    public void disableSmap() {
+        System.clearProperty("drools.debug.enableSmap");
     }
 
     @Test

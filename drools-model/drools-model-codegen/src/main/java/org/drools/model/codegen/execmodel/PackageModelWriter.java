@@ -17,7 +17,13 @@
 
 package org.drools.model.codegen.execmodel;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import com.github.javaparser.ast.CompilationUnit;
@@ -25,10 +31,19 @@ import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import org.drools.model.codegen.execmodel.debug.DroolsSmapGenerator;
 import org.drools.model.codegen.execmodel.debug.RHSLineInfo;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.regex.Pattern;
 
 import static org.drools.model.codegen.execmodel.PackageModel.DOMAIN_CLASSESS_METADATA_FILE_NAME;
 
 public class PackageModelWriter {
+
+    private static final Logger logger = LoggerFactory.getLogger(PackageModelWriter.class);
+
+    /** Precompiled pattern to detect framework-generated variables with __ prefix. */
+    private static final Pattern FRAMEWORK_VAR_PATTERN = Pattern.compile("\\b__\\w+");
 
     private final PackageModel packageModel;
     private final List<DeclaredTypeWriter> declaredTypes;
@@ -93,38 +108,38 @@ public class PackageModelWriter {
      * @return Map of fully qualified class name -> SMAP content
      */
     public Map<String, String> generateSmapForRules() {
-        System.out.println("[SMAP DEBUG] PackageModelWriter.generateSmapForRules() called for package: " + packageModel.getName());
+        logger.debug("generateSmapForRules() called for package: {}", packageModel.getName());
 
         // Check if SMAP generation is enabled
         if (!packageModel.getConfiguration().isSmapEnabled()) {
-            System.out.println("[SMAP DEBUG] SMAP generation is DISABLED in configuration");
+            logger.debug("SMAP generation is disabled in configuration");
             return Collections.emptyMap();
         }
-        System.out.println("[SMAP DEBUG] SMAP generation is ENABLED");
+        logger.debug("SMAP generation is enabled");
 
         Map<String, String> smapMap = new HashMap<>();
 
         // Get all CompilationUnits (main + additional rule classes)
         PackageModel.RuleSourceResult ruleSourceResult = packageModel.getRulesSource();
-        Collection<CompilationUnit> allUnits = new java.util.ArrayList<>();
+        Collection<CompilationUnit> allUnits = new ArrayList<>();
         allUnits.add(ruleSourceResult.getMainRuleClass());
         allUnits.addAll(ruleSourceResult.getModelClasses());
 
         // Generate SMAP for each CompilationUnit
-        System.out.println("[SMAP DEBUG] Processing " + allUnits.size() + " CompilationUnits");
+        logger.debug("Processing {} CompilationUnits", allUnits.size());
         for (CompilationUnit cu : allUnits) {
             String smap = generateSmapForCompilationUnit(cu);
             if (smap != null) {
                 // Extract fully qualified class name
                 String fullClassName = extractFullClassName(cu);
                 if (fullClassName != null) {
-                    System.out.println("[SMAP DEBUG] Generated SMAP for class: " + fullClassName);
+                    logger.debug("Generated SMAP for class: {}", fullClassName);
                     smapMap.put(fullClassName, smap);
                 }
             }
         }
 
-        System.out.println("[SMAP DEBUG] Total SMAP entries generated: " + smapMap.size());
+        logger.debug("Total SMAP entries generated: {}", smapMap.size());
         return smapMap;
     }
 
@@ -137,9 +152,9 @@ public class PackageModelWriter {
         try {
             String sourceCode = cu.toString();
             cu = com.github.javaparser.StaticJavaParser.parse(sourceCode);
-            System.out.println("[SMAP DEBUG] Re-parsed CompilationUnit to calculate ranges");
+            logger.debug("Re-parsed CompilationUnit to calculate ranges");
         } catch (Exception e) {
-            System.out.println("[SMAP DEBUG] WARNING: Failed to re-parse CompilationUnit: " + e.getMessage());
+            logger.warn("Failed to re-parse CompilationUnit: {}", e.getMessage());
             // Continue with original CU (won't have ranges, but we tried)
         }
 
@@ -169,15 +184,15 @@ public class PackageModelWriter {
 
         // If no DRL files registered, skip SMAP generation
         if (fileIdMap.isEmpty()) {
-            System.out.println("[SMAP DEBUG] No DRL files found for class: " + simpleClassName);
+            logger.debug("No DRL files found for class: {}", simpleClassName);
             return null;
         }
-        System.out.println("[SMAP DEBUG] Class " + simpleClassName + " has " + fileIdMap.size() + " DRL file(s)");
+        logger.debug("Class {} has {} DRL file(s)", simpleClassName, fileIdMap.size());
 
         // Phase 3: Statement-level precise mapping
         boolean hasMappings = false;
         List<MethodDeclaration> allMethods = cu.findAll(MethodDeclaration.class);
-        System.out.println("[SMAP DEBUG] Class " + simpleClassName + " has " + allMethods.size() + " methods");
+        logger.debug("Class {} has {} methods", simpleClassName, allMethods.size());
 
         int methodsWithLineInfo = 0;
         for (MethodDeclaration method : allMethods) {
@@ -186,27 +201,27 @@ public class PackageModelWriter {
 
             if (lineInfo != null) {
                 methodsWithLineInfo++;
-                System.out.println("[SMAP DEBUG]   Method '" + methodName + "' has RHSLineInfo: DRL lines " +
-                    lineInfo.getDrlStartLine() + "-" + lineInfo.getDrlEndLine());
+                logger.debug("Method '{}' has RHSLineInfo: DRL lines {}-{}", methodName,
+                    lineInfo.getDrlStartLine(), lineInfo.getDrlEndLine());
             }
 
             if (lineInfo != null && method.getBody().isPresent()) {
                 Integer fileId = fileIdMap.get(lineInfo.getDrlFilePath());
                 if (fileId != null) {
                     boolean generated = generateStatementLevelMappings(method, lineInfo, fileId, smapGen);
-                    System.out.println("[SMAP DEBUG]   Method '" + methodName + "' generated mappings: " + generated);
+                    logger.debug("Method '{}' generated mappings: {}", methodName, generated);
                     hasMappings |= generated;
                 } else {
-                    System.out.println("[SMAP DEBUG]   Method '" + methodName + "' skipped - fileId is null for path: " + lineInfo.getDrlFilePath());
+                    logger.debug("Method '{}' skipped - fileId is null for path: {}", methodName, lineInfo.getDrlFilePath());
                 }
             } else {
                 if (lineInfo != null) {
-                    System.out.println("[SMAP DEBUG]   Method '" + methodName + "' skipped - body present: " + method.getBody().isPresent());
+                    logger.debug("Method '{}' skipped - body present: {}", methodName, method.getBody().isPresent());
                 }
             }
         }
 
-        System.out.println("[SMAP DEBUG] Class " + simpleClassName + ": " + methodsWithLineInfo + " methods with RHSLineInfo, hasMappings=" + hasMappings);
+        logger.debug("Class {}: {} methods with RHSLineInfo, hasMappings={}", simpleClassName, methodsWithLineInfo, hasMappings);
 
         // Generate SMAP only if we have mappings
         return hasMappings ? smapGen.generate() : null;
@@ -237,11 +252,10 @@ public class PackageModelWriter {
             }
         }
 
-        System.out.println("[SMAP DEBUG]     Method body has " + totalStatements + " total statements, " +
-            userStatements.size() + " user statements");
+        logger.debug("Method body has {} total statements, {} user statements", totalStatements, userStatements.size());
 
         if (userStatements.isEmpty()) {
-            System.out.println("[SMAP DEBUG]     No user statements found - all filtered as framework code");
+            logger.debug("No user statements found - all filtered as framework code");
             return false;
         }
 
@@ -279,9 +293,9 @@ public class PackageModelWriter {
         }
 
         if (statementsWithoutRange > 0) {
-            System.out.println("[SMAP DEBUG]     WARNING: " + statementsWithoutRange + " statements had no range info");
+            logger.warn("{} statements had no range info", statementsWithoutRange);
         }
-        System.out.println("[SMAP DEBUG]     Created " + mappedCount + " line mappings");
+        logger.debug("Created {} line mappings", mappedCount);
 
         return hasMappings;
     }
@@ -317,7 +331,7 @@ public class PackageModelWriter {
         }
 
         // Variables with __ prefix are framework-generated
-        if (stmtStr.matches(".*\\b__\\w+.*")) {
+        if (FRAMEWORK_VAR_PATTERN.matcher(stmtStr).find()) {
             return false;
         }
 

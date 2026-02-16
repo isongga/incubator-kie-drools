@@ -94,7 +94,7 @@ public class KnowledgeBuilderConfigurationImpl extends BaseConfiguration<Knowled
 
     private Map<String, ResultSeverity>       severityMap;
 
-    private boolean                           smapEnabled = true;  // JSR-45: enabled by default
+    private boolean                           smapEnabled = false;  // JSR-45: disabled by default, enable with -Ddrools.debug.enableSmap=true
 
     private CompilationCache                  compilationCache        = null;
     private static final Logger log = LoggerFactory.getLogger(KnowledgeBuilderConfigurationImpl.class);

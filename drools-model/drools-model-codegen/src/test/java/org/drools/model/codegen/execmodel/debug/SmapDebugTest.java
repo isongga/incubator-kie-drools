@@ -17,6 +17,8 @@
 package org.drools.model.codegen.execmodel.debug;
 
 import org.drools.model.codegen.execmodel.BaseModelTest;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.kie.api.runtime.KieSession;
 
@@ -26,6 +28,16 @@ public class SmapDebugTest extends BaseModelTest {
 
     public SmapDebugTest(RUN_TYPE testRunType) {
         super(testRunType);
+    }
+
+    @Before
+    public void enableSmap() {
+        System.setProperty("drools.debug.enableSmap", "true");
+    }
+
+    @After
+    public void disableSmap() {
+        System.clearProperty("drools.debug.enableSmap");
     }
 
     @Test

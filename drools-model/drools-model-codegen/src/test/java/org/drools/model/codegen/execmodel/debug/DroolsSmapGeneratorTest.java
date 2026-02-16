@@ -12,7 +12,7 @@ public class DroolsSmapGeneratorTest {
 
         // Register a DRL file
         int fileId = generator.addInputFile("test.drl", "src/main/resources/test.drl");
-        assertThat(fileId).isEqualTo(0);
+        assertThat(fileId).isEqualTo(1);
 
         // Add line mappings
         generator.addLineMapping(10, 50, fileId);  // DRL line 10 -> Java line 50
@@ -72,8 +72,8 @@ public class DroolsSmapGeneratorTest {
 
         assertThat(smap).contains("rule1.drl");
         assertThat(smap).contains("rule2.drl");
-        // File 0 doesn't need explicit reference, file 1+ use #N
-        assertThat(smap).contains("#" + file2);  // Second file uses #1
+        // Default file doesn't need explicit #N reference, non-default files use #N
+        assertThat(smap).contains("#" + file2);  // Second file uses #2
     }
 
     @Test

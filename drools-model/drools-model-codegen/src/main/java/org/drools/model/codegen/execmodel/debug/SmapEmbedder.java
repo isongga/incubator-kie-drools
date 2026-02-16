@@ -101,10 +101,9 @@ public class SmapEmbedder {
         }
 
         logger.debug("Embedding SMAP into class: {} ({} bytes)", className, originalBytecode.length);
-        System.out.println("[SMAP DEBUG] Embedding SMAP into class: " + className);
-        System.out.println("[SMAP DEBUG] SMAP content (" + smapContent.length() + " chars):");
-        System.out.println(smapContent);
-        System.out.println("[SMAP DEBUG] --- End of SMAP for " + className + " ---");
+        if (logger.isTraceEnabled()) {
+            logger.trace("SMAP content ({} chars) for {}:\n{}", smapContent.length(), className, smapContent);
+        }
 
         byte[] modifiedBytecode = embedSmapIntoClass(originalBytecode, smapContent, className);
 

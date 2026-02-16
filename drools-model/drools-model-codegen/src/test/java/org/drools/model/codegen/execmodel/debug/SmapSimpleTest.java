@@ -5,6 +5,8 @@ import java.net.URL;
 import java.util.Enumeration;
 
 import org.drools.model.codegen.execmodel.BaseModelTest;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.kie.api.KieServices;
 import org.kie.api.builder.KieBuilder;
@@ -19,6 +21,16 @@ public class SmapSimpleTest extends BaseModelTest {
 
     public SmapSimpleTest(RUN_TYPE testRunType) {
         super(testRunType);
+    }
+
+    @Before
+    public void enableSmap() {
+        System.setProperty("drools.debug.enableSmap", "true");
+    }
+
+    @After
+    public void disableSmap() {
+        System.clearProperty("drools.debug.enableSmap");
     }
 
     @Test

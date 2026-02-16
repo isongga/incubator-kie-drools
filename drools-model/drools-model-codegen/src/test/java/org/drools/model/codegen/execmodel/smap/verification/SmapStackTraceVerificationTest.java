@@ -1,6 +1,8 @@
 package org.drools.model.codegen.execmodel.smap.verification;
 
 import org.drools.model.codegen.execmodel.BaseModelTest;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.kie.api.KieServices;
 import org.kie.api.builder.KieBuilder;
@@ -25,6 +27,16 @@ public class SmapStackTraceVerificationTest extends BaseModelTest {
 
     public SmapStackTraceVerificationTest(RUN_TYPE testRunType) {
         super(testRunType);
+    }
+
+    @Before
+    public void enableSmap() {
+        System.setProperty("drools.debug.enableSmap", "true");
+    }
+
+    @After
+    public void disableSmap() {
+        System.clearProperty("drools.debug.enableSmap");
     }
 
     @Test
@@ -55,7 +67,8 @@ public class SmapStackTraceVerificationTest extends BaseModelTest {
 
         int fired = ksession.fireAllRules();  // BREAKPOINT HERE
 
-        assertThat(fired).isEqualTo(1);
+        // A 70-year-old matches both "Classify Adult Customer" (age >= 18) and "Apply Senior Discount" (age >= 65)
+        assertThat(fired).isEqualTo(2);
         assertThat(customer.getStatus()).isEqualTo("SENIOR");
         assertThat(customer.getDiscount()).isEqualTo(0.2);
 

@@ -18,6 +18,7 @@
 package org.drools.model.codegen.execmodel.util.lambdareplace;
 
 import java.util.List;
+import java.util.Optional;
 
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.Modifier;
@@ -28,15 +29,21 @@ import com.github.javaparser.ast.stmt.BlockStmt;
 import com.github.javaparser.ast.stmt.Statement;
 import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import com.github.javaparser.ast.type.VoidType;
+import org.drools.model.codegen.execmodel.debug.DroolsSmapGenerator;
+import org.drools.model.codegen.execmodel.debug.RHSLineInfo;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.drools.model.codegen.execmodel.generator.DrlxParseUtil.createSimpleAnnotation;
 import static org.drools.model.codegen.execmodel.generator.DrlxParseUtil.toClassOrInterfaceType;
 
 public class MaterializedLambdaConsequence extends MaterializedLambda {
 
+    private static final Logger logger = LoggerFactory.getLogger(MaterializedLambdaConsequence.class);
+
     private final static String CLASS_NAME_PREFIX = "LambdaConsequence";
     private final List<BitMaskVariable> bitMaskVariables;
-    private final org.drools.model.codegen.execmodel.debug.RHSLineInfo rhsLineInfo;  // JSR-45 debugging support
+    private final RHSLineInfo rhsLineInfo;  // JSR-45 debugging support
 
     MaterializedLambdaConsequence(String packageName, String ruleClassName, List<BitMaskVariable> bitMaskVariables) {
         this(packageName, ruleClassName, bitMaskVariables, null);
@@ -44,7 +51,7 @@ public class MaterializedLambdaConsequence extends MaterializedLambda {
 
     MaterializedLambdaConsequence(String packageName, String ruleClassName,
                                    List<BitMaskVariable> bitMaskVariables,
-                                   org.drools.model.codegen.execmodel.debug.RHSLineInfo rhsLineInfo) {
+                                   RHSLineInfo rhsLineInfo) {
         super(packageName, ruleClassName);
         this.bitMaskVariables = bitMaskVariables;
         this.rhsLineInfo = rhsLineInfo;
@@ -54,8 +61,79 @@ public class MaterializedLambdaConsequence extends MaterializedLambda {
      * Get RHS line information for SMAP generation (JSR-45 debugging support).
      * @return RHSLineInfo, or null if not available
      */
-    public org.drools.model.codegen.execmodel.debug.RHSLineInfo getRhsLineInfo() {
+    public RHSLineInfo getRhsLineInfo() {
         return rhsLineInfo;
+    }
+
+    @Override
+    protected String generateLambdaSmap(String className, EnumDeclaration classDeclaration) {
+        if (rhsLineInfo == null) {
+            return null;
+        }
+
+        // CRITICAL: Programmatically-created EnumDeclarations don't have Range info.
+        // We must parse the generated source to calculate ranges for SMAP generation.
+        try {
+            String enumSource = classDeclaration.toString();
+            CompilationUnit reparsedCU = com.github.javaparser.StaticJavaParser.parse(enumSource);
+            Optional<EnumDeclaration> reparsedEnum = reparsedCU.findFirst(EnumDeclaration.class);
+            if (reparsedEnum.isPresent()) {
+                classDeclaration = reparsedEnum.get();
+                logger.debug("Re-parsed lambda class {} to calculate ranges", className);
+            }
+        } catch (Exception e) {
+            logger.warn("Failed to re-parse lambda class {}: {}", className, e.getMessage());
+        }
+
+        // Create SMAP generator for this lambda class
+        DroolsSmapGenerator smapGen = new DroolsSmapGenerator(className + ".java");
+
+        // Register DRL source file
+        int fileId = smapGen.addInputFile(rhsLineInfo.getDrlFileName(), rhsLineInfo.getDrlFilePath());
+
+        // Find the execute() method in the lambda class
+        Optional<MethodDeclaration> executeMethod =
+            classDeclaration.getMethods().stream()
+                .filter(m -> "execute".equals(m.getNameAsString()))
+                .findFirst();
+
+        if (!executeMethod.isPresent() || !executeMethod.get().getBody().isPresent()) {
+            return null;
+        }
+
+        // Generate statement-level mappings for the execute() method body
+        BlockStmt body = executeMethod.get().getBody().get();
+        List<Statement> statements = body.getStatements();
+
+        if (statements.isEmpty()) {
+            return null;
+        }
+
+        // Map statements proportionally to DRL RHS line range
+        int drlStartLine = rhsLineInfo.getDrlStartLine();
+        int drlEndLine = rhsLineInfo.getDrlEndLine();
+        int drlLineCount = Math.max(1, drlEndLine - drlStartLine + 1);
+
+        int mappedCount = 0;
+        int skippedCount = 0;
+        for (int i = 0; i < statements.size(); i++) {
+            Statement stmt = statements.get(i);
+            if (!stmt.getRange().isPresent()) {
+                skippedCount++;
+                continue;
+            }
+
+            int javaLine = stmt.getRange().get().begin.line;
+            int relativeDrlLine = (i * drlLineCount) / statements.size();
+            int drlLine = Math.min(drlStartLine + relativeDrlLine, drlEndLine);
+
+            smapGen.addLineMapping(drlLine, javaLine, fileId);
+            mappedCount++;
+        }
+
+        logger.debug("Lambda {}: created {} mappings, skipped {} statements without range", className, mappedCount, skippedCount);
+
+        return smapGen.generate();
     }
 
     @Override

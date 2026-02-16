@@ -48,11 +48,15 @@ import org.kie.internal.builder.KnowledgeBuilder;
 import org.kie.memorycompiler.CompilationProblem;
 import org.kie.memorycompiler.CompilationResult;
 import org.drools.util.PortablePath;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static java.util.stream.Collectors.groupingBy;
 import static org.drools.model.codegen.execmodel.JavaParserCompiler.getCompiler;
 
 public class CanonicalModelKieProject extends KieModuleKieProject {
+
+    private static final Logger logger = LoggerFactory.getLogger(CanonicalModelKieProject.class);
 
     public static BiFunction<InternalKieModule, ClassLoader, KieModuleKieProject> create() {
         return (internalKieModule, classLoader) -> new CanonicalModelKieProject(internalKieModule, classLoader);
@@ -103,11 +107,11 @@ public class CanonicalModelKieProject extends KieModuleKieProject {
             modelsByKBase.put( modelBuilder.getKey(), modelFilesForKieBase );
 
             // JSR-45 debugging support: Generate SMAP for each package
-            System.out.println("[SMAP DEBUG] CanonicalModelKieProject: Starting SMAP generation for kbase: " + modelBuilder.getKey());
+            logger.debug("Starting SMAP generation for kbase: {}", modelBuilder.getKey());
             for (PackageModel pkgModel : modelBuilder.getValue().getPackageModels()) {
                 PackageModelWriter packageModelWriter = new PackageModelWriter(pkgModel);
                 Map<String, String> packageSmapMap = packageModelWriter.generateSmapForRules();
-                System.out.println("[SMAP DEBUG] Package " + pkgModel.getName() + " generated " + packageSmapMap.size() + " SMAP entries");
+                logger.debug("Package {} generated {} SMAP entries", pkgModel.getName(), packageSmapMap.size());
                 allSmapMaps.putAll(packageSmapMap);
 
                 // JSR-45 debugging support: Collect SMAP from externalized lambda classes
@@ -120,7 +124,7 @@ public class CanonicalModelKieProject extends KieModuleKieProject {
                     }
                 }
                 if (lambdaSmapCount > 0) {
-                    System.out.println("[SMAP DEBUG] Package " + pkgModel.getName() + " has " + lambdaSmapCount + " lambda SMAP entries");
+                    logger.debug("Package {} has {} lambda SMAP entries", pkgModel.getName(), lambdaSmapCount);
                 }
             }
         }
@@ -151,31 +155,18 @@ public class CanonicalModelKieProject extends KieModuleKieProject {
         }
 
         // JSR-45 debugging support: Embed SMAP into compiled bytecode (only if no errors)
-        System.out.println("[SMAP DEBUG] ===== SMAP EMBEDDING CHECK =====");
-        System.out.println("[SMAP DEBUG] Compilation errors: " + res.getErrors().length);
-        System.out.println("[SMAP DEBUG] allSmapMaps size: " + allSmapMaps.size());
-        System.out.println("[SMAP DEBUG] allSmapMaps isEmpty: " + allSmapMaps.isEmpty());
-
         if (res.getErrors().length == 0 && !allSmapMaps.isEmpty()) {
-            System.out.println("[SMAP DEBUG] ✅ Calling SmapEmbedder.embedSmap() with " + allSmapMaps.size() + " SMAP entries");
-            for (String className : allSmapMaps.keySet()) {
-                System.out.println("[SMAP DEBUG]   - " + className);
-            }
+            logger.debug("Embedding SMAP into {} classes", allSmapMaps.size());
             org.drools.model.codegen.execmodel.debug.SmapEmbedder.embedSmap(trgMfs, allSmapMaps);
-            System.out.println("[SMAP DEBUG] ✅ SmapEmbedder.embedSmap() completed");
-        } else {
-            System.out.println("[SMAP DEBUG] ❌ SKIPPING SMAP embedding:");
+            logger.debug("SMAP embedding completed");
+        } else if (logger.isDebugEnabled()) {
             if (res.getErrors().length > 0) {
-                System.out.println("[SMAP DEBUG]   - Reason: Compilation errors present");
-                for (CompilationProblem error : res.getErrors()) {
-                    System.out.println("[SMAP DEBUG]     ERROR: " + error.getMessage());
-                }
+                logger.debug("Skipping SMAP embedding: {} compilation errors present", res.getErrors().length);
             }
             if (allSmapMaps.isEmpty()) {
-                System.out.println("[SMAP DEBUG]   - Reason: allSmapMaps is empty");
+                logger.debug("Skipping SMAP embedding: no SMAP entries generated");
             }
         }
-        System.out.println("[SMAP DEBUG] ================================");
 
         if (ProjectClassLoader.isEnableStoreFirst()) {
             Set<PortablePath> generatedClassPaths = new HashSet<>(trgMfs.getFilePaths());
