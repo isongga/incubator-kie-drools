@@ -1,0 +1,31 @@
+package org.drools.model.codegen.execmodel.debug
+
+import org.drools.model.codegen.execmodel.debug.Customer
+
+rule "Simple Test Rule"
+when
+    $customer : Customer(age > 18)
+then
+    $customer.setStatus("ADULT");
+    System.out.println("Rule fired for: " + $customer);
+end
+
+rule "Multi Statement Test"
+when
+    $customer : Customer(age > 18, status == null)
+then
+    $customer.setAge(19);
+    $customer.setStatus("ADULT");
+    System.out.println("Status: " + $customer.getStatus());
+end
+
+rule "Modify Test"
+when
+    $customer : Customer(age < 18)
+then
+    modify($customer) {
+        setAge(18),
+        setStatus("ADULT")
+    }
+    System.out.println("Modified: " + $customer);
+end

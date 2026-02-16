@@ -132,6 +132,21 @@ abstract class MaterializedLambda {
             return null;
         }
 
+        // CRITICAL: Programmatically-created EnumDeclarations don't have Range info.
+        // We must parse the generated source to calculate ranges for SMAP generation.
+        try {
+            String enumSource = classDeclaration.toString();
+            CompilationUnit reparsedCU = com.github.javaparser.StaticJavaParser.parse(enumSource);
+            java.util.Optional<EnumDeclaration> reparsedEnum = reparsedCU.findFirst(EnumDeclaration.class);
+            if (reparsedEnum.isPresent()) {
+                classDeclaration = reparsedEnum.get();
+                System.out.println("[SMAP DEBUG] Re-parsed lambda class " + className + " to calculate ranges");
+            }
+        } catch (Exception e) {
+            System.out.println("[SMAP DEBUG] WARNING: Failed to re-parse lambda class " + className + ": " + e.getMessage());
+            // Continue with original declaration (won't have ranges, but we tried)
+        }
+
         // Create SMAP generator for this lambda class
         org.drools.model.codegen.execmodel.debug.DroolsSmapGenerator smapGen =
             new org.drools.model.codegen.execmodel.debug.DroolsSmapGenerator(className + ".java");
@@ -163,9 +178,12 @@ abstract class MaterializedLambda {
         int drlEndLine = lineInfo.getDrlEndLine();
         int drlLineCount = Math.max(1, drlEndLine - drlStartLine + 1);
 
+        int mappedCount = 0;
+        int skippedCount = 0;
         for (int i = 0; i < statements.size(); i++) {
             Statement stmt = statements.get(i);
             if (!stmt.getRange().isPresent()) {
+                skippedCount++;
                 continue;
             }
 
@@ -174,7 +192,10 @@ abstract class MaterializedLambda {
             int drlLine = Math.min(drlStartLine + relativeDrlLine, drlEndLine);
 
             smapGen.addLineMapping(drlLine, javaLine, fileId);
+            mappedCount++;
         }
+
+        System.out.println("[SMAP DEBUG] Lambda " + className + ": created " + mappedCount + " mappings, skipped " + skippedCount + " statements without range");
 
         return smapGen.generate();
     }

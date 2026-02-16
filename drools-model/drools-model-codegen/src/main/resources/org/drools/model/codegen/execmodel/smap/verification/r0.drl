@@ -1,0 +1,40 @@
+package org.drools.model.codegen.execmodel.smap.verification
+
+import org.drools.model.codegen.execmodel.smap.verification.Customer
+
+rule "Classify Adult Customer"
+when
+    $customer : Customer(age >= 18, status == null)
+then
+    $customer.setStatus("ADULT");
+    System.out.println("Customer classified as ADULT: " + $customer.getName());
+end
+
+rule "Apply Senior Discount"
+when
+    $customer : Customer(age >= 65)
+then
+    $customer.setStatus("SENIOR");
+    $customer.setDiscount(0.2);
+    System.out.println("Senior discount applied to: " + $customer.getName());
+    System.out.println("Discount rate: " + $customer.getDiscount());
+end
+
+rule "Upgrade Young Customer"
+when
+    $customer : Customer(age < 18, status == null)
+then
+    modify($customer) {
+        setStatus("MINOR"),
+        setDiscount(0.1)
+    }
+    System.out.println("Minor customer upgraded: " + $customer.getName());
+end
+
+rule "Validate Customer Age"
+when
+    $customer : Customer(age < 0)
+then
+    System.out.println("Invalid age detected: " + $customer.getAge());
+    throw new IllegalArgumentException("Customer age cannot be negative: " + $customer.getName());
+end

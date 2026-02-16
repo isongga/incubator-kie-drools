@@ -276,3 +276,29 @@ mvn clean compile -Ddrools.debug.enableSmap=false
 mvn clean compile -Ddrools.debug.enableSmap=true
 diff -u <(javap -v target1/...) <(javap -v
 target2/...)
+
+🎯 最简单的3步验证法：
+
+1. 编译检查（30秒）
+   mvn clean compile -pl drools-model/drools-model-codegen
+   javap -v target/classes/.../RuleMethods0.class | grep -A 20 SourceDebugExtension
+   看到SMAP格式输出 = Phase 1+2成功 ✅
+
+2. IDE断点测试（5分钟）
+- 在.drl文件的then部分设置断点
+- Debug运行测试
+- 断点应在DRL文件触发，而不是Java代码
+
+3. 单步执行（2分钟）
+- 按F8单步执行
+- 应逐行高亮DRL代码，不跳到框架代码
+
+📋 完整计划包含：
+
+- ✅ 最小测试用例代码（Customer类 + DRL）
+- ✅ 一键验证脚本（verify-debug.sh）
+- ✅ Phase 2/3/4 分阶段验证要点
+- ✅ 故障排查清单
+- ✅ 成功标准定义
+
+预计验证时间：2-3天（每个Phase独立验证）

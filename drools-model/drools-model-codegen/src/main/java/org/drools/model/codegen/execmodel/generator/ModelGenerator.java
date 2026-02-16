@@ -251,12 +251,22 @@ public class ModelGenerator {
                     Math.max(drlFilePath.lastIndexOf('/'), drlFilePath.lastIndexOf('\\')) + 1
                 );
 
+                // JSR-45 SMAP requires valid source paths. For string-based DRL (e.g., "r0.drl"),
+                // provide a reasonable path for debugging. Check if path looks like just a filename.
+                String effectiveDrlFilePath = drlFilePath;
+                if (!drlFilePath.contains("/") && !drlFilePath.contains("\\") &&
+                    !drlFilePath.startsWith("file:") && !drlFilePath.startsWith("classpath:")) {
+                    // Looks like a bare filename - create a reasonable path for SMAP
+                    effectiveDrlFilePath = "src/main/resources/" + packageDescr.getNamespace().replace('.', '/') + "/" + drlFileName;
+                    System.out.println("[SMAP DEBUG] DRL loaded from string, using synthetic path: " + effectiveDrlFilePath);
+                }
+
                 // Create and register RHS line info
                 org.drools.model.codegen.execmodel.debug.RHSLineInfo lineInfo =
                     new org.drools.model.codegen.execmodel.debug.RHSLineInfo(
                         ruleDescr.getName(),
                         drlFileName,
-                        drlFilePath,
+                        effectiveDrlFilePath,
                         consequenceLine,
                         ruleEndLine
                     );
